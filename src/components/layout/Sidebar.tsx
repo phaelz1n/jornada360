@@ -1,37 +1,7 @@
 import { NavLink } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  Fingerprint,
-  Timer,
-  ClipboardCheck,
-  Repeat2,
-  Award,
-  Inbox,
-  ListChecks,
-  Building2,
-  CalendarRange,
-  ShieldCheck,
-  UploadCloud,
-  Settings,
-} from 'lucide-react';
 import { useHEEngineData } from '../../engine/useHEEngineData';
 import { useWorkspace } from '../../workspace/WorkspaceContext';
-
-const NAV = [
-  { to: '/', label: 'Dashboard Executivo', icon: LayoutDashboard, end: true },
-  { to: '/ponto', label: 'Controle de Ponto', icon: Fingerprint },
-  { to: '/he1', label: 'Horas Extras HE1', icon: Timer },
-  { to: '/motor-he', label: 'Assistente HE Diário', icon: ClipboardCheck },
-  { to: '/reincidencia', label: 'Ranking de Reincidência', icon: Repeat2 },
-  { to: '/score', label: 'Score do Colaborador', icon: Award },
-  { to: '/pendencias', label: 'Pendências', icon: Inbox, countKey: 'pendencias' as const },
-  { to: '/centro-de-acoes', label: 'Centro de Ações', icon: ListChecks },
-  { to: '/setores', label: 'Análise por Setor', icon: Building2 },
-  { to: '/relatorios', label: 'Relatórios', icon: CalendarRange },
-  { to: '/auditoria', label: 'Auditoria', icon: ShieldCheck },
-  { to: '/importar', label: 'Importar Dados', icon: UploadCloud },
-  { to: '/configuracoes', label: 'Configurações', icon: Settings },
-];
+import { gruposParaPapel } from './navigation';
 
 const DIAS_SEMANA = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
 
@@ -47,33 +17,41 @@ function dataRodape(): string {
 
 export function Sidebar() {
   const { dias } = useHEEngineData();
-  const { workspace } = useWorkspace();
+  const { workspace, papel } = useWorkspace();
   const pendenciasAbertas = dias.reduce((s, d) => s + d.pendentes, 0);
+  const grupos = gruposParaPapel(papel);
 
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <div className="sidebar-brand-mark">J</div>
+        <div className="sidebar-brand-mark" aria-hidden="true">J</div>
         <div className="sidebar-brand-text">
           <div className="name">JORNADA360</div>
           <div className="sub">Central Inteligente de Gestão e Auditoria de Jornada</div>
         </div>
       </div>
       <div className="sidebar-scope">{(workspace.company.nome || 'Empresa não configurada').toUpperCase()}</div>
-      <nav className="sidebar-nav">
-        {NAV.map(({ to, label, icon: Icon, end, countKey }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
-          >
-            <Icon size={17} strokeWidth={2} />
-            {label}
-            {countKey === 'pendencias' && pendenciasAbertas > 0 && (
-              <span className="badge-count">{pendenciasAbertas}</span>
-            )}
-          </NavLink>
+      <nav className="sidebar-nav" aria-label="Navegação principal">
+        {grupos.map((grupo) => (
+          <div key={grupo.id} className="sidebar-grupo" role="group" aria-labelledby={`nav-grupo-${grupo.id}`}>
+            <div className="sidebar-grupo-titulo" id={`nav-grupo-${grupo.id}`}>
+              {grupo.titulo}
+            </div>
+            {grupo.itens.map(({ to, label, icon: Icon, end, countKey }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
+              >
+                <Icon size={17} strokeWidth={2} aria-hidden />
+                {label}
+                {countKey === 'pendencias' && pendenciasAbertas > 0 && (
+                  <span className="badge-count">{pendenciasAbertas}</span>
+                )}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
       <div className="sidebar-foot">
