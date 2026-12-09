@@ -64,7 +64,7 @@ export default function Entrar() {
             onChange={(e) => setEmail(e.target.value)}
           />
 
-          <label className="field-label" htmlFor="senha" style={{ marginTop: 12 }}>Senha</label>
+          <label className="field-label field-label--seguinte" htmlFor="senha">Senha</label>
           <input
             id="senha"
             className="input"
@@ -75,7 +75,7 @@ export default function Entrar() {
             onChange={(e) => setSenha(e.target.value)}
           />
 
-          {erro && <div className="portao-erro" role="alert" style={{ marginTop: 12 }}>{erro}</div>}
+          {erro && <div className="portao-erro portao-erro--espaco" role="alert">{erro}</div>}
 
           <div className="portao-form-acoes">
             <button type="button" className="btn-link" onClick={() => navigate('/esqueci-senha')}>

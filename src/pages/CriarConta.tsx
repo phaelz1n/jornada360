@@ -82,14 +82,14 @@ export default function CriarConta() {
           <label className="field-label" htmlFor="nome">Seu nome</label>
           <input id="nome" className="input" autoFocus required autoComplete="name" {...campo('nome')} />
 
-          <label className="field-label" htmlFor="email" style={{ marginTop: 12 }}>Seu e-mail</label>
+          <label className="field-label field-label--seguinte" htmlFor="email">Seu e-mail</label>
           <input id="email" className="input" type="email" required autoComplete="username" {...campo('email')} />
 
-          <label className="field-label" htmlFor="senha" style={{ marginTop: 12 }}>Senha</label>
+          <label className="field-label field-label--seguinte" htmlFor="senha">Senha</label>
           <input id="senha" className="input" type="password" required autoComplete="new-password" {...campo('senha')} />
           <div className="field-hint">Mínimo de {SENHA_MINIMA} caracteres.</div>
 
-          <label className="field-label" htmlFor="empresa" style={{ marginTop: 12 }}>Nome da empresa</label>
+          <label className="field-label field-label--seguinte" htmlFor="empresa">Nome da empresa</label>
           <input id="empresa" className="input" required placeholder="Ex.: Transportadora Aurora Ltda" {...campo('nomeEmpresa')} />
 
           <p className="portao-nota">

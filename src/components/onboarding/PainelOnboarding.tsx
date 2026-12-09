@@ -17,7 +17,7 @@ export function PainelOnboarding({
     <div className="card card-pad section-gap">
       <div className="card-title">
         <span>Configuração da sua empresa</span>
-        <span className="text-faint" style={{ fontSize: 12.5, fontWeight: 400 }}>
+        <span className="text-faint onboarding-contagem">
           {progresso.concluidos} de {progresso.total} passos
         </span>
       </div>

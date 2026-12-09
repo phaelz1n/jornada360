@@ -93,7 +93,7 @@ export default function Apresentacao() {
         {/* -------------------------------------------------- honestidade */}
         <section className="publico-secao">
           <h2 className="publico-secao-titulo">O que ainda não é</h2>
-          <div className="aviso-config" style={{ marginBottom: 0 }}>
+          <div className="aviso-config score-aviso">
             <AlertTriangle size={14} />
             <span>
               O Jornada360 roda inteiramente no navegador: os dados de cada empresa ficam neste computador, não em um
@@ -107,7 +107,7 @@ export default function Apresentacao() {
 
         <section className="publico-cta">
           <h2 className="publico-secao-titulo">Comece agora</h2>
-          <p className="publico-descricao" style={{ marginBottom: 16 }}>
+          <p className="publico-descricao mb-form-4">
             Crie sua empresa e configure sua operação, ou conheça o sistema funcionando com dados fictícios.
           </p>
           <div className="hero-acoes">

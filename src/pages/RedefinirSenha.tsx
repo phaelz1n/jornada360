@@ -91,7 +91,7 @@ export default function RedefinirSenha() {
               <AlertTriangle size={16} />
               <div>
                 <b>Este link não pode ser usado.</b>
-                <div style={{ marginTop: 4 }}>{erroLink}</div>
+                <div className="mt-form-1">{erroLink}</div>
               </div>
             </div>
             <div className="portao-form-acoes">
@@ -117,7 +117,7 @@ export default function RedefinirSenha() {
             />
             <div className="field-hint">Mínimo de {SENHA_MINIMA} caracteres.</div>
 
-            <label className="field-label" htmlFor="repetir" style={{ marginTop: 12 }}>Repita a nova senha</label>
+            <label className="field-label field-label--seguinte" htmlFor="repetir">Repita a nova senha</label>
             <input
               id="repetir"
               className="input"
@@ -149,7 +149,7 @@ export default function RedefinirSenha() {
               <CheckCircle2 size={16} />
               <div>
                 <b>Senha alterada.</b>
-                <div style={{ marginTop: 4 }}>Entre com a senha nova para continuar.</div>
+                <div className="mt-form-1">Entre com a senha nova para continuar.</div>
               </div>
             </div>
             <div className="portao-form-acoes">

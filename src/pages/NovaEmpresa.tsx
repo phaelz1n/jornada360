@@ -91,7 +91,7 @@ export default function NovaEmpresa() {
           </div>
         </form>
 
-        <form className="portao-form" onSubmit={resgatar} style={{ marginTop: 18 }}>
+        <form className="portao-form portao-form--espaco" onSubmit={resgatar}>
           <label className="field-label" htmlFor="codigo-convite">Tenho um código de convite</label>
           <input
             id="codigo-convite"

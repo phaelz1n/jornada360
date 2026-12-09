@@ -54,17 +54,19 @@ export default function BemVindo() {
         ) : autenticado ? (
           /* ---------------------------------------------- já entrou: escolher empresa */
           <>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div className="portao-saudacao" style={{ marginBottom: 0 }}>
+            <div className="portao-cabecalho-linha">
+              <div className="portao-saudacao">
                 Olá, <b>{usuario?.nome}</b>. {empresasReais.length === 1
                   ? 'Sua empresa está pronta.'
                   : `Você tem acesso a ${empresasReais.length} empresas.`}
               </div>
-              <button className="btn btn-sm" onClick={() => void sair()} style={{ fontSize: 13 }}>
+              <button className="btn btn-sm" onClick={() => void sair()}>
                 Sair
               </button>
             </div>
 
+            <section className="portao-grupo" aria-labelledby="pg-empresas">
+              <h2 id="pg-empresas" className="portao-grupo__titulo">Entrar na minha empresa</h2>
             <div className="portao-opcoes">
               {empresasReais.map((e) => {
                 /* Uma empresa suspensa continua na lista, marcada — some da lista pareceria defeito
@@ -101,7 +103,12 @@ export default function BemVindo() {
                 </button>
               )}
 
-              <button className="portao-opcao" onClick={() => abrir(ID_DEMO)}>
+            </div>
+            </section>
+
+            <section className="portao-grupo" aria-labelledby="pg-demo">
+              <h2 id="pg-demo" className="portao-grupo__titulo">Só conhecer o sistema</h2>
+              <button className="portao-opcao portao-opcao--demo" onClick={() => abrir(ID_DEMO)}>
                 <PlayCircle size={20} />
                 <div>
                   <div className="portao-opcao-titulo">Ver demonstração</div>
@@ -109,10 +116,13 @@ export default function BemVindo() {
                 </div>
                 <ArrowRight size={16} className="portao-seta" />
               </button>
-            </div>
+            </section>
           </>
         ) : (
           /* ---------------------------------------------- visitante */
+          <>
+          <section className="portao-grupo" aria-labelledby="pg-acesso">
+            <h2 id="pg-acesso" className="portao-grupo__titulo">Entrar na minha empresa</h2>
           <div className="portao-opcoes">
             {/* Com o cadastro fechado (programa piloto), o botão de criar empresa não aparece.
                 Mostrá-lo desabilitado, ou pior, levar ao formulário para recusar no fim, faria a
@@ -135,17 +145,6 @@ export default function BemVindo() {
               </button>
             )}
 
-            <button className="portao-opcao" onClick={() => abrir(ID_DEMO)}>
-              <PlayCircle size={20} />
-              <div>
-                <div className="portao-opcao-titulo">Ver demonstração</div>
-                <div className="portao-opcao-desc">
-                  Ambiente de apresentação com dados fictícios. Funciona sem conta e sem servidor.
-                </div>
-              </div>
-              <ArrowRight size={16} className="portao-seta" />
-            </button>
-
             <button
               className={`portao-opcao ${cadastroAberto ? '' : 'portao-opcao-principal'}`}
               onClick={() => navigate('/entrar')}
@@ -159,6 +158,23 @@ export default function BemVindo() {
               <ArrowRight size={16} className="portao-seta" />
             </button>
           </div>
+          </section>
+
+          <section className="portao-grupo" aria-labelledby="pg-demo">
+            <h2 id="pg-demo" className="portao-grupo__titulo">Só conhecer o sistema</h2>
+            <button className="portao-opcao portao-opcao--demo" onClick={() => abrir(ID_DEMO)}>
+              <PlayCircle size={20} />
+              <div>
+                <div className="portao-opcao-titulo">Ver demonstração</div>
+                <div className="portao-opcao-desc">
+                  Ambiente de apresentação com dados fictícios. Funciona sem conta e sem servidor.
+                </div>
+              </div>
+              <ArrowRight size={16} className="portao-seta" />
+            </button>
+          </section>
+          </>
+
         )}
 
         {/* A ausência do servidor é dita, não escondida. Sem isso, os dois botões desabilitados

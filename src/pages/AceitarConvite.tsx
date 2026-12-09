@@ -91,7 +91,7 @@ export default function AceitarConvite() {
 
           {!jaLogado && (
             <>
-              <label className="field-label" htmlFor="nome" style={{ marginTop: 12 }}>Seu nome</label>
+              <label className="field-label field-label--seguinte" htmlFor="nome">Seu nome</label>
               <input
                 id="nome"
                 className="input"
@@ -102,7 +102,7 @@ export default function AceitarConvite() {
                 onChange={(e) => setNome(e.target.value)}
               />
 
-              <label className="field-label" htmlFor="senha" style={{ marginTop: 12 }}>Crie uma senha</label>
+              <label className="field-label field-label--seguinte" htmlFor="senha">Crie uma senha</label>
               <input
                 id="senha"
                 className="input"

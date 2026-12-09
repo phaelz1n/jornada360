@@ -56,8 +56,8 @@ export default function EsqueciSenha() {
               <CheckCircle2 size={16} />
               <div>
                 <b>Pedido registrado.</b>
-                <div style={{ marginTop: 4 }}>{confirmacao}</div>
-                <div style={{ marginTop: 8, fontSize: 12.5 }}>
+                <div className="mt-form-1">{confirmacao}</div>
+                <div className="mt-form-2">
                   O link vale por <b>30 minutos</b> e só pode ser usado uma vez. Se não chegar em alguns minutos,
                   confira o endereço digitado e a caixa de spam.
                 </div>
