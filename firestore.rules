@@ -162,5 +162,85 @@ service cloud.firestore {
 
       // Qualquer outra subcoleção: negado por padrão (convites agora vivem em /convites).
     }
+
+    // ------------------------------------------------------------------------------------------
+    // LEGADO: Jornada360 anterior (modelo de uma empresa só), que ainda compartilha o banco
+    // "(default)". Coleções de nível raiz distintas das acima, então não há sobreposição de caminho.
+    // O módulo de Férias foi DESATIVADO em 2026-12-09: sem regra, o acesso é negado por padrão
+    // (os dados ferias_* continuam no banco). Backup das regras antigas, com Férias:
+    // regras/backup-firestore-default-2026-12-09.rules
+    // ------------------------------------------------------------------------------------------
+    function legadoAutenticado() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function legadoAdmin() {
+      return legadoAutenticado() && request.auth.token.email == 'operacional4@transpinho.com';
+    }
+
+    function legadoJornada() {
+      return legadoAdmin()
+        || (legadoAutenticado()
+          && exists(/databases/$(database)/documents/permissoes_sistemas/$(request.auth.token.email))
+          && get(/databases/$(database)/documents/permissoes_sistemas/$(request.auth.token.email)).data.jornada == true);
+    }
+
+    function legadoAuditoriaValida() {
+      return request.resource.data.keys().hasOnly([
+          'action', 'dateKey', 'actorEmail', 'createdAt', 'updatedAt',
+          'sources', 'itemCount', 'validatedCount', 'detailCount', 'occurrenceType', 'minutes', 'source', 'driverCount', 'dayCount'
+        ])
+        && request.resource.data.action is string
+        && request.resource.data.action.size() <= 64
+        && request.resource.data.dateKey is string
+        && request.resource.data.dateKey.size() <= 32
+        && request.resource.data.actorEmail is string
+        && request.resource.data.actorEmail.size() <= 160
+        && ((request.resource.data.action == 'importacao_processada'
+          && request.resource.data.createdAt is string
+          && request.resource.data.sources is map)
+          || (request.resource.data.action == 'checklist_atualizado'
+          && request.resource.data.updatedAt is string
+          && request.resource.data.itemCount is int
+          && request.resource.data.validatedCount is int
+          && request.resource.data.detailCount is int)
+          || (request.resource.data.action == 'ocorrencia_criada'
+          && request.resource.data.createdAt is string
+          && request.resource.data.occurrenceType is string
+          && request.resource.data.occurrenceType.size() <= 32
+          && request.resource.data.minutes is int
+          && request.resource.data.minutes >= 0
+          && request.resource.data.minutes <= 1440)
+          || (request.resource.data.action == 'backup_migrado'
+          && request.resource.data.createdAt is string
+          && request.resource.data.source is string
+          && request.resource.data.source.size() <= 64
+          && request.resource.data.driverCount is int
+          && request.resource.data.dayCount is int
+          && request.resource.data.driverCount >= 0
+          && request.resource.data.dayCount >= 0));
+    }
+
+    match /motoristas/{id} { allow read, write: if legadoJornada(); }
+    match /escalas/{id} { allow read, write: if legadoJornada(); }
+    match /padroes_horario/{id} { allow read, write: if legadoJornada(); }
+    match /dias_processados/{id} { allow read, write: if legadoJornada(); }
+    match /checklist/{id} { allow read, write: if legadoJornada(); }
+    match /memoria_escala/{id} { allow read, write: if legadoJornada(); }
+    match /importacoes/{id} { allow read, write: if legadoJornada(); }
+    match /workspaces/{workspaceId} { allow read, write: if legadoJornada(); }
+    match /snapshots_dias/{docId} { allow read, write: if legadoJornada(); }
+    match /pendencias/{pendenciaId} { allow read, write: if legadoJornada(); }
+    match /ocorrencias/{id} { allow read, write: if legadoJornada(); }
+    match /historico_auditoria/{entryId} {
+      allow read: if legadoAutenticado();
+      allow create: if legadoJornada() && legadoAuditoriaValida();
+      allow update, delete: if false;
+    }
+    match /permissoes_sistemas/{email} {
+      allow read: if legadoAutenticado() && (request.auth.token.email == email || legadoAdmin());
+      allow create, update: if legadoAdmin();
+      allow delete: if false;
+    }
   }
 }
