@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
+import './design/index.css';
 import { LoginScreen } from './components/LoginScreen.jsx';
 import { buildDashboardData } from './dados/dashboard-data.js';
 import { createAuthService, ensureVerifiedUser } from './auth/auth-service.js';

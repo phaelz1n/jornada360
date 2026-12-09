@@ -1,0 +1,119 @@
+/* Jornada360 · tokens do sistema de design
+   Marca: azul marinho da frota Trans Pinho (#103557, amostrado de frota-abertura-optimized.jpg).
+   Cores de status são fixas e semânticas, independentes da cor da marca. */
+:root {
+  /* Marca */
+  --brand-950: #081c30;
+  --brand-900: #0b2745;
+  --brand-800: #103557;
+  --brand-700: #174a77;
+  --brand-600: #1d5f9c;
+  --brand-500: #2f7bc0;
+  --brand-300: #8fb8dd;
+  --brand-100: #e1edf7;
+  --brand-50: #f0f6fb;
+
+  /* Superfícies e linhas (tema claro: cinza-azulado frio, cards brancos) */
+  --bg: #edf1f5;
+  --surface: #ffffff;
+  --surface-2: #f5f8fb;
+  --surface-3: #e9eff5;
+  --line: #d7e0ea;
+  --line-strong: #bccad9;
+
+  /* Texto (contraste calculado contra --surface e --bg, ver docs no commit de polimento) */
+  --text: #0e2236;
+  --text-2: #3f5469;
+  --text-3: #556a80;
+  --text-on-brand: #ffffff;
+  --text-on-brand-2: #c9dcee;
+
+  /* Ação */
+  --action: var(--brand-800);
+  --action-hover: var(--brand-700);
+  --link: var(--brand-600);
+  --active-bg: var(--brand-100);
+  --active-fg: var(--brand-800);
+  --focus: #1d6fd1;
+
+  /* Status */
+  --ok: #17724f;      --ok-bg: #e2f4eb;     --ok-line: #9bd3b9;     --ok-solid: #1f9d6c;
+  --danger: #b3261e;  --danger-bg: #fdeceb; --danger-line: #f0b4af; --danger-solid: #d2453b;
+  --warn: #8a5300;    --warn-bg: #fdf1d8;   --warn-line: #e8c778;   --warn-solid: #d9921a;
+  --suspect: #6b3fb0; --suspect-bg: #efe8fb; --suspect-line: #cdb8ee; --suspect-solid: #8a5fd0;
+  --info: var(--brand-700); --info-bg: var(--brand-50); --info-line: #b8d2ea;
+
+  /* Dados (séries do gráfico) */
+  --data-1: #1d5f9c;
+  --data-2: #d9921a;
+  --data-3: #8a5fd0;
+  --data-muted: #b5c4d4;
+
+  /* Tipografia */
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --fs-xs: .75rem;   /* 12px: piso do sistema */
+  --fs-sm: .8125rem; /* 13px */
+  --fs-md: .9375rem; /* 15px */
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: clamp(1.5rem, 1.1rem + 1.4vw, 2rem);
+  --fs-num: clamp(1.5rem, 1.2rem + .9vw, 2rem);
+
+  /* Espaçamento (base 4px) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 56px;
+
+  /* Raio e sombra */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(11, 39, 69, .06), 0 1px 1px rgba(11, 39, 69, .04);
+  --shadow-2: 0 4px 14px rgba(11, 39, 69, .08), 0 1px 3px rgba(11, 39, 69, .06);
+  --shadow-3: 0 18px 48px rgba(11, 39, 69, .22);
+
+  /* Layout */
+  --sidebar-w: 264px;
+  --touch: 44px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+
+  /* Aliases das variáveis antigas (mantidos para não quebrar CSS legado) */
+  --tp-blue-950: var(--brand-950);
+  --tp-blue-800: var(--brand-800);
+  --tp-blue-600: var(--brand-600);
+  --tp-blue-100: var(--brand-100);
+  --tp-ink: var(--text);
+  --tp-muted: var(--text-3);
+  --tp-line: var(--line);
+  --text-muted: var(--text-3);
+}
+
+/* Tema escuro opcional: segue a paleta do plano de melhoria do modo escuro (docs/superpowers/plans/2026-11-04). */
+.theme-dark {
+  --bg: #080f1a;
+  --surface: #162438;
+  --surface-2: #1b2c43;
+  --surface-3: #20324a;
+  --line: #30445f;
+  --line-strong: #43597a;
+  --text: #e3edf9;
+  --text-2: #bccbdc;
+  --text-3: #a3b5c9;
+  --action: #3a78c2;
+  --action-hover: #5390d6;
+  --link: #7fb3ee;
+  --active-bg: #18375d;
+  --active-fg: #cfe4fb;
+  --focus: #7fb3ee;
+  --ok: #7fe0bb;      --ok-bg: #173e3b;     --ok-line: #2f7a68;     --ok-solid: #39c59a;
+  --danger: #ffaaa2;  --danger-bg: #482b32; --danger-line: #87505a; --danger-solid: #e56b61;
+  --warn: #f4cd85;    --warn-bg: #49381f;   --warn-line: #8f6e33;   --warn-solid: #e2a84b;
+  --suspect: #d7bfff; --suspect-bg: #382b52; --suspect-line: #6c55a0; --suspect-solid: #b08ee6;
+  --info: #b9d9ff;    --info-bg: #152f4a;   --info-line: #2d5c87;
+  --data-1: #5aa0e6;
+  --data-2: #e2a84b;
+  --data-3: #b08ee6;
+  --data-muted: #4a6080;
+  --shadow-1: none;
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, .25);
+  --shadow-3: 0 18px 48px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}

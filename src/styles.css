@@ -2,14 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #10233f; background: #f6f8fc; font-synthesis: none; text-rendering: optimizeLegibility; }
 * { box-sizing: border-box; }
 button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid #2d68b1; outline-offset: 2px; }
 body { margin: 0; min-width: 320px; }
 button, input { font: inherit; }
-.boot-screen { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 14px; color: #57708f; background: #f7f9fc; }
-.loader { width: 22px; height: 22px; border: 3px solid #d9e3f2; border-top-color: #2367c7; border-radius: 50%; animation: spin .8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 .login-page { min-height: 100vh; display: grid; grid-template-columns: minmax(420px, 1.15fr) minmax(400px, .85fr); background: #f7f9fc; }
 .login-brand-panel { background: linear-gradient(145deg, #071b35, #104e87 72%, #1c6bb4); color: white; position: relative; overflow: hidden; display: flex; align-items: center; padding: clamp(32px, 6vw, 90px); }
 .login-brand-panel::after { content: ""; position: absolute; width: 560px; height: 560px; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; right: -260px; bottom: -150px; box-shadow: 0 0 0 60px rgba(255,255,255,.04), 0 0 0 120px rgba(255,255,255,.035); }
@@ -27,12 +23,10 @@ button, input { font: inherit; }
 .login-card h2 { margin: 12px 0 10px; font-size: 31px; letter-spacing: -.04em; color: #0d2544; }
 .login-intro { color: #71819a; line-height: 1.55; margin: 0 0 30px; font-size: 14px; }
 .login-card form { display: grid; gap: 9px; }
+.login-card .primary-button { margin-top: 16px; }
 .login-card label { font-size: 12px; color: #395271; font-weight: 750; margin-top: 8px; }
 .login-card input { border: 1px solid #dbe4ef; border-radius: 10px; padding: 14px 15px; color: #152b47; background: #fbfcfe; outline: none; transition: border .2s, box-shadow .2s; }
 .login-card input:focus { border-color: #2875c9; box-shadow: 0 0 0 4px rgba(40,117,201,.12); }
-.primary-button { border: 0; margin-top: 16px; padding: 15px 17px; border-radius: 10px; background: #1765b2; color: white; font-weight: 800; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: transform .2s, background .2s; }
-.primary-button:hover:not(:disabled) { background: #0e4d8b; transform: translateY(-1px); }
-.primary-button:disabled { opacity: .65; cursor: wait; }
 .auth-error { background: #fff0ef; border: 1px solid #ffd0cc; color: #b33c37; padding: 11px 12px; border-radius: 9px; font-size: 13px; margin-top: 8px; }
 .login-footer { text-align: center; margin: 30px 0 0; color: #9aa8ba; font-size: 12px; }
 .shell { min-height: 100vh; display: flex; background: #f5f8fc; }
