@@ -49,14 +49,16 @@ export function ImportacaoPanel({ onProcess, draft, onDraftChange }) {
     onProcess?.({ files: state.files, rows: state.rows || {}, rowData, dateKey });
   }
 
-  return <section className="import-panel">
-    <div className="import-panel-heading"><div><span className="eyebrow">ENTRADA DE DADOS</span><h2>Importar arquivos do dia</h2><p>O horário padrão vem do cadastro de motoristas. A planilha de padrão fica disponível apenas para migração ou conferência.</p></div><span className="import-counter">{selectedCount}/5 arquivos</span></div>
-    <label className="import-date">Data do relatório <input type="date" value={dateKey} onChange={event => setDateKey(event.target.value)} /></label>
+  const missing = IMPORT_SOURCES.filter(source => source.required && !state.files[source.id]);
+  const failed = /^(Falha|Não foi possível|Selecione|Leitor)/.test(message);
+  return <section className="panel import-panel" aria-labelledby="import-title">
+    <div className="panel-head"><div><span className="eyebrow">Entrada de dados</span><h2 id="import-title">Arquivos do dia</h2><p>O horário padrão vem do cadastro de motoristas. A planilha de padrão serve só para migração ou conferência.</p></div><span className="badge badge-info num">{selectedCount}/{IMPORT_SOURCES.length} arquivos</span></div>
+    <label className="field import-date">Data do relatório <input type="date" value={dateKey} onChange={event => setDateKey(event.target.value)} /></label>
     <div className="source-grid">{IMPORT_SOURCES.map(source => { const file = state.files[source.id]; return <label className={`source-card ${file ? 'selected' : ''}`} key={source.id}>
       <input type="file" accept=".xlsx,.xls,.csv" onChange={event => chooseFile(source.id, event)} />
-      <span className="source-icon">{source.icon}</span><span className="source-copy"><strong>{source.label}</strong><small>{source.required ? 'Obrigatório' : 'Opcional'} · {source.description}</small>{file && <em>{file.name} {formatSize(file.size)}{state.rows?.[source.id] ? ` · ${state.rows[source.id]} linhas lidas` : ''}</em>}</span><span className="source-action">{file ? 'Trocar' : 'Selecionar'}</span>
+      <span className="source-icon" aria-hidden="true">{source.icon}</span><span className="source-copy"><strong>{source.label}</strong><small>{source.required ? 'Obrigatório' : 'Opcional'} · {source.description}</small>{file && <em>{file.name} {formatSize(file.size)}{state.rows?.[source.id] ? ` · ${state.rows[source.id]} linhas lidas` : ''}</em>}</span><span className="source-action">{file ? 'Trocar' : 'Selecionar'}</span>
     </label>; })}</div>
-    {message && <div className="import-message" role="status">{message}</div>}
-    <div className="import-actions"><button className="primary-button import-button" type="button" onClick={process} disabled={!state.ready}>Processar dia <span>→</span></button></div>
+    {message && <div className={`notice ${failed ? 'notice-error' : ''}`} role="status">{message}</div>}
+    <div className="import-actions"><button className="btn btn-primary import-button" type="button" onClick={process} disabled={!state.ready} aria-describedby="import-hint">Processar dia <span aria-hidden="true">→</span></button><p id="import-hint" className="import-hint">{state.ready ? 'Tudo pronto para processar o dia.' : `Falta selecionar: ${missing.map(source => source.label).join(', ') || 'os arquivos obrigatórios'}.`}</p></div>
   </section>;
 }

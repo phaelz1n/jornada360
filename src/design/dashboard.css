@@ -17,7 +17,7 @@
 .chip.on { background: var(--active-bg); border-color: var(--brand-500); color: var(--active-fg); font-weight: 700; }
 
 /* Precisa de atenção */
-.attention { padding: var(--s-5); border-color: var(--danger-line); border-left: 4px solid var(--danger-solid); }
+.attention-panel { padding: var(--s-5); border-color: var(--danger-line); border-left: 4px solid var(--danger-solid); }
 .attention-head { display: flex; align-items: start; justify-content: space-between; gap: var(--s-4); }
 .attention-head h2 { font-size: var(--fs-xl); }
 .attention-head p { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--text-2); }

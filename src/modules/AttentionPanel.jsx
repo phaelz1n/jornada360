@@ -21,7 +21,7 @@ export function AttentionPanel({ analytics }) {
   const total = RISKS.reduce((sum, [key]) => sum + (Number(risks[key]) || 0), 0);
   const selected = RISKS.find(([key]) => key === selectedRisk);
   const people = riskDetails[selectedRisk] || [];
-  return <section className="attention card" aria-labelledby="attention-title">
+  return <section className="attention-panel card" aria-labelledby="attention-title">
     <div className="attention-head">
       <div><h2 id="attention-title">Precisa de atenção</h2><p>Pontos do período que pedem conferência, do mais urgente ao menos urgente.</p></div>
       <span className={`badge ${total ? 'badge-danger' : 'badge-ok'}`}>{total ? `${total} ${total === 1 ? 'caso' : 'casos'}` : 'Tudo em ordem'}</span>

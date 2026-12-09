@@ -151,3 +151,4 @@
 @media (prefers-reduced-motion: reduce) {
   .sidebar, .scrim { transition: none; }
 }
+.page-header-slim p { display: none; }
