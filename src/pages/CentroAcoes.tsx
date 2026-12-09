@@ -4,35 +4,27 @@
  * aqui navega pra lá com `?abrir=<id>`, nunca duplica a edição de setor/causa/justificativa/done. */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { useHEEngineData, type HEItemComputed } from '../engine/useHEEngineData';
-import { dkToLabel } from '../engine/heEngineCore';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { useGravacao } from '../data/useRecurso';
 import { FeedbackGravacao } from '../components/ui/EstadosAsync';
 import { useAppState } from '../state/AppState';
 import {
-  acaoNecessaria,
   atualizarPrioridade,
   estadoResolvido,
   idDaPendencia,
   ordenarPendencias,
   resumoPendencias,
   sincronizarPendencias,
-  situacaoRevisao,
 } from '../services/pendenciaService';
-import { recomendarPrioridade } from '../services/priorizacaoService';
 import { calcularEstadoSla } from '../services/slaService';
-import type { Pendencia, Prioridade, StatusPendencia } from '../domain/Pendencia';
-import { PRIORIDADE_LABEL, STATUS_PENDENCIA_LABEL } from '../domain/Pendencia';
-import { EstadoSlaBadge, StatusPendenciaBadge } from '../components/ui/Badges';
+import type { Pendencia, Prioridade } from '../domain/Pendencia';
+import { PRIORIDADE_LABEL } from '../domain/Pendencia';
+import { FilaAcoesTabela } from '../components/acoes/FilaAcoesTabela';
+import { FiltrosAcoes, type FiltrosFila } from '../components/acoes/FiltrosAcoes';
+import { ResumoAcoes } from '../components/acoes/ResumoAcoes';
 import { AmbienteSemDados } from '../components/ui/Indicadores';
-
-const PRIORIDADES: Prioridade[] = ['critica', 'alta', 'media', 'baixa'];
-/* 'normal' fica de fora do filtro de propósito: uma Pendencia nunca é criada com esse status (a
- * sincronização pula casos 'dentro do padrão' — não há o que rastrear), então oferecer esse filtro
- * seria uma opção que nunca traz resultado. */
-const STATUS_FILTRAVEIS: StatusPendencia[] = ['divergencia', 'atencao', 'pendente', 'justificado', 'aprovado', 'reprovado'];
 
 export default function CentroAcoes() {
   const { dias } = useHEEngineData();
@@ -105,25 +97,20 @@ export default function CentroAcoes() {
 
   const feedback = <FeedbackGravacao estado={gravacao.estado} erro={gravacao.erro} aoRecarregar={() => void recarregar()} />;
 
-  const [filtroStatus, setFiltroStatus] = useState<StatusPendencia | ''>('');
-  const [filtroPrioridade, setFiltroPrioridade] = useState<Prioridade | ''>('');
-  const [filtroColaborador, setFiltroColaborador] = useState('');
-  const [filtroResponsavel, setFiltroResponsavel] = useState('');
-  const [filtroDe, setFiltroDe] = useState('');
-  const [filtroAte, setFiltroAte] = useState('');
+  const [filtros, setFiltros] = useState<FiltrosFila>({ status: '', prioridade: '', colaborador: '', responsavel: '', de: '', ate: '' });
   const [mostrarResolvidas, setMostrarResolvidas] = useState(false);
 
   const filtradas = useMemo(() => {
     return todas.filter((p) => {
-      if (filtroStatus && p.status !== filtroStatus) return false;
-      if (filtroPrioridade && p.prioridade !== filtroPrioridade) return false;
-      if (filtroColaborador && nomePorId.get(p.id) !== filtroColaborador) return false;
-      if (filtroResponsavel && p.responsavelId !== filtroResponsavel) return false;
-      if (filtroDe && p.data < filtroDe) return false;
-      if (filtroAte && p.data > filtroAte) return false;
+      if (filtros.status && p.status !== filtros.status) return false;
+      if (filtros.prioridade && p.prioridade !== filtros.prioridade) return false;
+      if (filtros.colaborador && nomePorId.get(p.id) !== filtros.colaborador) return false;
+      if (filtros.responsavel && p.responsavelId !== filtros.responsavel) return false;
+      if (filtros.de && p.data < filtros.de) return false;
+      if (filtros.ate && p.data > filtros.ate) return false;
       return true;
     });
-  }, [todas, filtroStatus, filtroPrioridade, filtroColaborador, filtroResponsavel, filtroDe, filtroAte, nomePorId]);
+  }, [todas, filtros, nomePorId]);
 
   const abertas = useMemo(() => ordenarPendencias(filtradas.filter((p) => !estadoResolvido(p.status))), [filtradas]);
   const resolvidas = useMemo(() => ordenarPendencias(filtradas.filter((p) => estadoResolvido(p.status))), [filtradas]);
@@ -160,173 +147,47 @@ export default function CentroAcoes() {
     });
   }
 
-  /* Uma única definição de linha para as duas tabelas (aberta e resolvida) — por isso as duas usam
-   * exatamente o mesmo cabeçalho, definido em COLUNAS_FILA. */
-  function linha(p: Pendencia) {
-    const nome = nomePorId.get(p.id);
-    const item = itemPorId.get(p.id);
-    const recomendacao = item ? recomendarPrioridade(p, item, dias, workspace.rules.recurrenceLimit) : null;
-    const responsavel = workspace.users.find((u) => u.id === p.responsavelId)?.nome;
-    const estadoSla = calcularEstadoSla(p, workspace.rules.alertaAntecedenciaDias);
-    return (
-      <tr key={p.id}>
-        <td>
-          <select
-            className="select"
-            style={{ minWidth: 110 }}
-            value={p.prioridade}
-            onChange={(e) => void mudarPrioridadeInline(p, e.target.value as Prioridade)}
-          >
-            {PRIORIDADES.map((pr) => (
-              <option key={pr} value={pr}>{PRIORIDADE_LABEL[pr]}</option>
-            ))}
-          </select>
-          {recomendacao && recomendacao.prioridade !== p.prioridade && (
-            <div className="text-faint" style={{ fontSize: 11, marginTop: 3 }} title={recomendacao.motivo}>
-              Sistema sugere: {PRIORIDADE_LABEL[recomendacao.prioridade]}
-            </div>
-          )}
-        </td>
-        <td>
-          <StatusPendenciaBadge status={p.status} />
-          <div className="text-faint" style={{ fontSize: 11, marginTop: 3 }}>
-            {situacaoRevisao(p)}
-          </div>
-        </td>
-        <td>
-          <EstadoSlaBadge estado={estadoSla} />
-          {p.prazo && (
-            <div className="text-faint mono" style={{ fontSize: 11, marginTop: 3 }}>
-              {dkToLabel(p.prazo)}
-            </div>
-          )}
-        </td>
-        <td className="mono">{dkToLabel(p.data)}</td>
-        <td>{nome ?? <span className="text-faint">Não identificado</span>}</td>
-        <td className="cell-muted">{responsavel ?? <span className="text-faint">Não atribuído</span>}</td>
-        <td className="cell-muted" style={{ maxWidth: 230 }}>
-          <div>{p.categoria}</div>
-          {p.descricao && (
-            <div className="text-faint" style={{ fontSize: 11, marginTop: 3, lineHeight: 1.4 }}>
-              {p.descricao}
-            </div>
-          )}
-        </td>
-        <td className="cell-muted" style={{ maxWidth: 240, fontSize: 12, lineHeight: 1.45 }}>
-          {acaoNecessaria(p)}
-        </td>
-        <td>
-          <button className="btn btn-sm" onClick={() => abrirNaFila(p)}>
-            Abrir <ArrowUpRight size={13} />
-          </button>
-        </td>
-      </tr>
-    );
-  }
-
-  const cabecalhoFila = (
-    <thead>
-      <tr>
-        <th>Prioridade</th>
-        <th>Situação</th>
-        <th>Prazo</th>
-        <th>Data</th>
-        <th>Colaborador</th>
-        <th>Responsável</th>
-        <th>Motivo</th>
-        <th>Ação necessária</th>
-        <th />
-      </tr>
-    </thead>
-  );
+  const propsFila = {
+    nomePorId,
+    itemPorId,
+    dias,
+    usuarios: workspace.users,
+    recurrenceLimit: workspace.rules.recurrenceLimit,
+    alertaAntecedenciaDias: workspace.rules.alertaAntecedenciaDias,
+    aoMudarPrioridade: (p: Pendencia, pr: Prioridade) => void mudarPrioridadeInline(p, pr),
+    aoAbrir: abrirNaFila,
+  };
 
   return (
     <>
       <div className="page-header">
         <div>
           <h1 className="page-title">Centro de Ações</h1>
-          <p className="page-subtitle">O que precisa da sua atenção agora — ordenado por prioridade e, em empate, pelo caso mais antigo</p>
+          <p className="page-subtitle">Acompanhe a fila da equipe: quem cuida de cada caso, o que venceu e o que espera revisão. Para resolver um caso, abra-o em Pendências.</p>
         </div>
         {feedback}
       </div>
 
-      {/* Os cards são sempre sobre a empresa inteira, não sobre o filtro da fila abaixo: eles
-          respondem "como está a operação", enquanto os filtros servem para trabalhar um recorte. */}
-      <div className="kpi-grid section-gap">
-        <div className="kpi-card">
-          <div className="kpi-label">Abertas</div>
-          <div className="kpi-value">{resumo.abertas}</div>
-          <div className="kpi-foot">aguardando decisão</div>
-        </div>
-        <div className={`kpi-card${resumo.criticas ? ' accent-red' : ''}`}>
-          <div className="kpi-label">Críticas</div>
-          <div className="kpi-value">{resumo.criticas}</div>
-          <div className="kpi-foot">prioridade crítica, em aberto</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Alta prioridade</div>
-          <div className="kpi-value">{resumo.altaPrioridade}</div>
-          <div className="kpi-foot">prioridade alta, em aberto</div>
-        </div>
-        <div className={`kpi-card${vencidas ? ' accent-red' : ''}`}>
-          <div className="kpi-label">Prazo vencido</div>
-          <div className="kpi-value">{vencidas}</div>
-          <div className="kpi-foot">prazo passou e segue aberta</div>
-        </div>
-        <div className={`kpi-card${aguardandoRevisao ? ' accent-orange' : ''}`}>
-          <div className="kpi-label">Aguardando revisão</div>
-          <div className="kpi-value">{aguardandoRevisao}</div>
-          <div className="kpi-foot">resolvidas, sem aprovação</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Resolvidas</div>
-          <div className="kpi-value">{resumo.resolvidas}</div>
-          <div className="kpi-foot">total já tratado</div>
-        </div>
-      </div>
+      <ResumoAcoes
+        abertas={resumo.abertas}
+        criticas={resumo.criticas}
+        altaPrioridade={resumo.altaPrioridade}
+        vencidas={vencidas}
+        aguardandoRevisao={aguardandoRevisao}
+        resolvidas={resumo.resolvidas}
+      />
 
-      <div className="card card-pad section-gap">
-        <div className="card-title">Filtros</div>
-        <div className="toolbar" style={{ flexWrap: 'wrap', gap: 10 }}>
-          <select className="select" value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value as StatusPendencia | '')}>
-            <option value="">Status: todos</option>
-            {STATUS_FILTRAVEIS.map((s) => (
-              <option key={s} value={s}>{STATUS_PENDENCIA_LABEL[s]}</option>
-            ))}
-          </select>
-          <select className="select" value={filtroPrioridade} onChange={(e) => setFiltroPrioridade(e.target.value as Prioridade | '')}>
-            <option value="">Prioridade: todas</option>
-            {PRIORIDADES.map((p) => (
-              <option key={p} value={p}>{PRIORIDADE_LABEL[p]}</option>
-            ))}
-          </select>
-          <select className="select" value={filtroColaborador} onChange={(e) => setFiltroColaborador(e.target.value)} disabled={colaboradoresDisponiveis.length === 0}>
-            <option value="">Colaborador: todos</option>
-            {colaboradoresDisponiveis.map((nome) => (
-              <option key={nome} value={nome}>{nome}</option>
-            ))}
-          </select>
-          <select className="select" value={filtroResponsavel} onChange={(e) => setFiltroResponsavel(e.target.value)} disabled={workspace.users.length === 0}>
-            <option value="">Responsável: todos</option>
-            {workspace.users.map((u) => (
-              <option key={u.id} value={u.id}>{u.nome}</option>
-            ))}
-          </select>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-muted)' }}>
-            de
-            <input type="date" className="input" value={filtroDe} onChange={(e) => setFiltroDe(e.target.value)} />
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-muted)' }}>
-            até
-            <input type="date" className="input" value={filtroAte} onChange={(e) => setFiltroAte(e.target.value)} />
-          </label>
-        </div>
-      </div>
+      <FiltrosAcoes
+        valores={filtros}
+        aoMudar={(parcial) => setFiltros((f) => ({ ...f, ...parcial }))}
+        colaboradores={colaboradoresDisponiveis}
+        usuarios={workspace.users}
+      />
 
       <div className="card card-pad section-gap">
         <div className="card-title">
           Fila aberta
-          <span className="text-faint" style={{ fontSize: 12.5, fontWeight: 400 }}>{abertas.length} caso(s)</span>
+          <span className="text-faint texto-sm">{abertas.length} caso(s)</span>
         </div>
         {/* Três estados distintos, de propósito: nada analisado ainda / analisado e sem problemas /
             existe caso mas o filtro escondeu. Colapsar os três num "0" faria uma empresa vazia
@@ -339,11 +200,11 @@ export default function CentroAcoes() {
             />
           ) : (
             <div className="empty-state">
-              <Sparkles size={26} />
-              <div style={{ fontWeight: 600, marginTop: 8 }}>
+              <Sparkles size={26} aria-hidden />
+              <div className="empty-state__titulo">
                 {todas.length === 0 ? 'Operação sem pendências no período' : 'Nada em aberto com estes filtros'}
               </div>
-              <div style={{ marginTop: 4 }}>
+              <div className="mt-1">
                 {todas.length === 0
                   ? `${dias.length} dia(s) analisado(s) e nenhuma jornada ficou fora do padrão configurado.`
                   : 'Ajuste os filtros acima para ver outros casos, ou marque "Resolvidas" para ver o que já foi tratado.'}
@@ -351,36 +212,26 @@ export default function CentroAcoes() {
             </div>
           )
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              {cabecalhoFila}
-              <tbody>{abertas.map(linha)}</tbody>
-            </table>
-          </div>
+          <FilaAcoesTabela {...propsFila} pendencias={abertas} />
         )}
       </div>
 
       <div className="card card-pad section-gap">
         <div className="card-title">
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <label className="check-rotulo">
             <input type="checkbox" checked={mostrarResolvidas} onChange={(e) => setMostrarResolvidas(e.target.checked)} />
             Resolvidas
           </label>
-          <span className="text-faint" style={{ fontSize: 12.5, fontWeight: 400 }}>{resolvidas.length} caso(s)</span>
+          <span className="text-faint texto-sm">{resolvidas.length} caso(s)</span>
         </div>
         {mostrarResolvidas && (
           resolvidas.length === 0 ? (
             <div className="empty-state">
-              <Sparkles size={26} />
+              <Sparkles size={26} aria-hidden />
               <div>Nenhum caso resolvido com esse filtro ainda.</div>
             </div>
           ) : (
-            <div className="table-wrap" style={{ opacity: 0.8 }}>
-              <table className="data-table">
-                {cabecalhoFila}
-                <tbody>{resolvidas.map(linha)}</tbody>
-              </table>
-            </div>
+            <FilaAcoesTabela {...propsFila} pendencias={resolvidas} esmaecida />
           )
         )}
       </div>
