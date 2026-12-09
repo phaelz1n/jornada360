@@ -1,6 +1,7 @@
-import blueLogo from '../assets/logo-transpinho-blue.png';
-import { useEffect, useState } from 'react';
-import { NAVIGATION_GROUPS } from './navigation.js';
+import whiteLogo from '../assets/logo-transpinho-white.png';
+import { useEffect, useRef, useState } from 'react';
+import { NAVIGATION_GROUPS, navigationSections } from './navigation.js';
+import { Icon } from './icons.jsx';
 import { SECTION_CONTENT } from './sections.js';
 import { ImportacaoPanel } from '../importacao/ImportacaoPanel.jsx';
 import { ChecklistPanel } from '../checklist/ChecklistPanel.jsx';
@@ -63,6 +64,10 @@ export function AppShell({ user, dashboardData, onLogout }) {
   const [importDraft, setImportDraft] = useState(null);
   const [syncStatus, setSyncStatus] = useState('idle');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const mainRef = useRef(null);
+  const firstRender = useRef(true);
+  const profileRef = useRef(null);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('jornada360:dark-mode') === 'true');
   const section = SECTION_CONTENT[activeSection];
   const vacationPage = !showSystemHub && activeSection === 'Férias';
@@ -200,33 +205,76 @@ export function AppShell({ user, dashboardData, onLogout }) {
     setActiveSection('Processamento');
   }
 
+  const visibleGroups = NAVIGATION_GROUPS.filter(group => !group.system || canAccessSystem(user?.email, group.system, systemPermissions)).filter(group => vacationPage ? group.label === 'Férias' : group.label !== 'Férias');
+  const navSections = navigationSections(visibleGroups);
+  const bottomItems = visibleGroups.filter(group => group.primary);
+  const currentGroup = NAVIGATION_GROUPS.find(group => group.label === activeSection);
+  const pageTitle = showSystemHub ? 'Seus sistemas' : activeSection === 'Acessos' ? 'Gerenciamento de acessos' : section?.title;
+  const pageIntro = showSystemHub ? 'Escolha o ambiente que deseja acessar. As permissões são vinculadas à sua conta.' : activeSection === 'Acessos' ? 'Administre os sistemas liberados para cada conta.' : section?.description;
+  const crumb = showSystemHub ? 'Portal Transpinho' : activeSection === 'Acessos' ? 'Administração' : [vacationPage ? 'Férias' : 'Jornada360', currentGroup?.section !== 'Sistema' && currentGroup?.section].filter(Boolean).join(' · ');
+
+  function goTo(label) { setShowSystemHub(false); setActiveSection(label); setNavOpen(false); }
+
+  useEffect(() => {
+    document.title = `${pageTitle || 'Jornada360'} · Jornada360`;
+    if (mainRef.current && !firstRender.current) { window.scrollTo(0, 0); mainRef.current.focus({ preventScroll: true }); }
+    firstRender.current = false;
+  }, [activeSection, showSystemHub]);
+
+  useEffect(() => {
+    if (!profileOpen && !navOpen) return undefined;
+    const onKey = event => { if (event.key === 'Escape') { setProfileOpen(false); setNavOpen(false); } };
+    const onPointer = event => { if (profileOpen && profileRef.current && !profileRef.current.contains(event.target)) setProfileOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onPointer); };
+  }, [profileOpen, navOpen]);
+
   return (
-    <div className={`shell ${darkMode ? 'theme-dark' : ''}`}>
-      <aside className="sidebar">
-        <div className="sidebar-logo-wrap"><img src={blueLogo} alt="Transpinho" className="sidebar-logo" /></div>
-        <div className="product-mark"><span className="product-dot" />{showSystemHub ? 'Sistemas' : vacationPage ? 'Férias' : 'Jornada360'}</div>
+    <div className={`shell ${darkMode ? 'theme-dark' : ''} ${navOpen ? 'nav-open' : ''}`}>
+      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
+      <aside className="sidebar" id="menu-lateral" aria-label="Menu lateral">
+        <div className="sidebar-head"><img src={whiteLogo} alt="Transpinho" className="sidebar-logo" /><button type="button" className="icon-btn drawer-close" aria-label="Fechar menu" onClick={() => setNavOpen(false)}><Icon name="close" /></button></div>
+        <div className="product-mark"><span className="product-dot" aria-hidden="true" />{showSystemHub ? 'Sistemas' : vacationPage ? 'Férias' : 'Jornada360'}</div>
         {!showSystemHub && <nav aria-label="Navegação principal">
-          {NAVIGATION_GROUPS.filter(group => !group.system || canAccessSystem(user?.email, group.system, systemPermissions)).filter(group => vacationPage ? group.label === 'Férias' : group.label !== 'Férias').map(group => <button className={`nav-item ${activeSection === group.label && !showSystemHub ? 'active' : ''}`} key={group.label} type="button" onClick={() => { setShowSystemHub(false); setActiveSection(group.label); }}><span>{group.icon}</span>{group.label}</button>)}
+          {navSections.map(group => <div className="nav-section" key={group.title}>{group.title !== 'Sistema' && <p className="nav-section-title">{group.title}</p>}{group.items.map(item => <button className={`nav-item ${activeSection === item.label ? 'active' : ''}`} key={item.label} type="button" aria-current={activeSection === item.label ? 'page' : undefined} onClick={() => goTo(item.label)}><Icon name={item.icon} />{item.navLabel || item.label}</button>)}</div>)}
         </nav>}
-        <div className="sidebar-bottom"><div className="secure-note"><span>●</span> Ambiente conectado</div><button className="logout-button" type="button" onClick={onLogout}>Sair da conta <span>↗</span></button></div>
+        <div className="sidebar-bottom">
+          {!showSystemHub && <button className="nav-item" type="button" onClick={() => { setShowSystemHub(true); setActiveSection('Início'); setNavOpen(false); window.history.pushState({}, '', '/acessos'); }}><Icon name="grid" />Voltar aos acessos</button>}
+          <button className="nav-item" type="button" onClick={onLogout}><Icon name="logout" />Sair da conta</button>
+        </div>
       </aside>
-      <main className="shell-content">
-        <header className="topbar"><div><span className="eyebrow">PAINEL DE OPERAÇÃO</span><h1>Bom trabalho, equipe.</h1></div><div className="topbar-actions"><span className={`sync-indicator sync-${syncTone(syncStatus)}`} role="status">● {syncLabel(syncStatus)}</span><div className="profile-menu"><button type="button" className="user-chip" onClick={() => setProfileOpen(value => !value)} aria-expanded={profileOpen}><span className="avatar">{user?.email?.[0]?.toUpperCase() || 'U'}</span><span>{user?.email}</span><span className="profile-caret">▾</span></button>{profileOpen && <div className="profile-dropdown"><span className="profile-email">{user?.email}</span><button type="button" onClick={() => setDarkMode(value => !value)}><span>{darkMode ? '☀' : '◐'}</span>{darkMode ? 'Modo claro' : 'Modo escuro'}</button>{!showSystemHub && <button type="button" onClick={() => { setShowSystemHub(true); setActiveSection('Início'); setProfileOpen(false); window.history.pushState({}, '', '/acessos'); }}><span>⌂</span>Voltar aos acessos</button>}</div>}</div></div></header>
-        {showSystemHub ? <><section className="welcome-card"><div><span className="eyebrow">TRANSPINHO / PORTAL</span><h2>Seus sistemas</h2><p>Escolha o ambiente que deseja acessar. As permissões são vinculadas à sua conta.</p></div></section><SystemHub user={user} permissions={systemPermissions} onOpen={system => { setShowSystemHub(false); setActiveSection(system === 'ferias' ? 'Férias' : 'Início'); window.history.pushState({}, '', system === 'ferias' ? '/ferias' : '/jornada'); }} /></> : activeSection === 'Acessos' ? <section className="welcome-card"><div><span className="eyebrow">TRANSPINHO / ADMINISTRAÇÃO</span><h2>Gerenciamento de acessos</h2><p>Administre os sistemas liberados para cada conta.</p></div></section> : <section className="welcome-card"><div><span className="eyebrow">{vacationPage ? 'FÉRIAS' : 'JORNADA360'} / {activeSection.toUpperCase()}</span><h2>{section.title}</h2><p>{section.description} A lógica atual de processamento continua preservada durante a migração.</p></div></section>}
-        {!showSystemHub && <>
-          {activeSection === 'Início' && <section className="status-grid"><article onClick={() => setActiveSection('Importação')}><span className="status-icon blue">↥</span><div><strong>Importação</strong><p>Planilhas do dia e fontes operacionais</p></div><span className="arrow">→</span></article><article onClick={() => setActiveSection('Checklist')}><span className="status-icon green">✓</span><div><strong>Checklist</strong><p>Validações e pendências da jornada</p></div><span className="arrow">→</span></article><article onClick={() => setActiveSection('Relatórios')}><span className="status-icon orange">▥</span><div><strong>Relatórios</strong><p>HE.1, HE.2, HE.3, inter e intra</p></div><span className="arrow">→</span></article></section>}
-          {activeSection === 'Férias' && canAccessSystem(user?.email, 'ferias', systemPermissions) && <FeriasPanel user={user} motoristas={motoristas} />}
-          {activeSection === 'Acessos' && user?.email?.toLowerCase() === 'operacional4@transpinho.com' && <AccessManager user={user} />}
-          {activeSection === 'Importação' && <ImportacaoPanel draft={importDraft} onDraftChange={setImportDraft} onProcess={handleImportComplete} />}
-          {activeSection === 'Checklist' && <ChecklistHistory liveData={liveData} />}
-          {activeSection === 'Processamento' && <ProcessingPanel items={liveData?.items} />}
-          {activeSection === 'Relatórios' && <ReportsPanel items={liveData?.items} snapshots={liveData?.snapshots} motoristas={motoristas} checklistDetails={checklistDetails} />}
-          {activeSection === 'Cadastros' && <><MergeDriversPanel drivers={motoristas} acceptedPairs={acceptedDuplicatePairs} /><RegistersPanel items={liveData?.items} drivers={motoristas} acceptedPairs={acceptedDuplicatePairs} onDeleted={deletedId => setMotoristas(current => current.filter(driver => driver.id !== deletedId))} /></>}
-          {activeSection === 'Firebase' && <MigrationPanel onMigrated={snapshot => dashboardData?.items !== snapshot.items && window.dispatchEvent(new CustomEvent('jornada360:data-updated', { detail: snapshot }))} />}
-          {activeSection === 'Início' && <InicioDashboard snapshots={liveData?.snapshots || []} eventos={eventos} motoristas={motoristas} />}
-          {activeSection === 'Ocorrências' && <OcorrenciasPanel />}
-        </>}
-      </main>
+      <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
+      <div className="shell-body">
+        <header className="topbar">
+          <button type="button" className="icon-btn menu-toggle" aria-label="Abrir menu" aria-expanded={navOpen} aria-controls="menu-lateral" onClick={() => setNavOpen(true)}><Icon name="menu" /></button>
+          <span className="crumb">{crumb}</span>
+          <div className="topbar-actions">
+            <span className={`sync-indicator sync-${syncTone(syncStatus)}`} role="status"><span className="sync-dot" aria-hidden="true" />{syncLabel(syncStatus)}</span>
+            <button type="button" className="icon-btn" aria-pressed={darkMode} aria-label={darkMode ? 'Usar tema claro' : 'Usar tema escuro'} onClick={() => setDarkMode(value => !value)}><Icon name={darkMode ? 'sun' : 'moon'} /></button>
+            <div className="profile-menu" ref={profileRef}><button type="button" className="user-chip" onClick={() => setProfileOpen(value => !value)} aria-expanded={profileOpen} aria-haspopup="true"><span className="avatar" aria-hidden="true">{user?.email?.[0]?.toUpperCase() || 'U'}</span><span className="user-email">{user?.email}</span><Icon name="chevron" size={16} /></button>{profileOpen && <div className="profile-dropdown"><span className="profile-email">{user?.email}</span>{!showSystemHub && <button type="button" onClick={() => { setShowSystemHub(true); setActiveSection('Início'); setProfileOpen(false); window.history.pushState({}, '', '/acessos'); }}><Icon name="grid" size={18} />Voltar aos acessos</button>}<button type="button" onClick={onLogout}><Icon name="logout" size={18} />Sair da conta</button></div>}</div>
+          </div>
+        </header>
+        <main id="conteudo" className="shell-content" tabIndex={-1} ref={mainRef}>
+          {(syncStatus === 'error' || syncStatus === 'stale') && !vacationPage && <div className={`notice ${syncStatus === 'error' ? 'notice-error' : 'notice-warn'}`} role={syncStatus === 'error' ? 'alert' : 'status'}><span>{syncStatus === 'error' ? <><strong>Não foi possível sincronizar com o Firebase.</strong> Confira a conexão e tente de novo; o último passo pode não ter sido salvo.</> : <><strong>Os dados podem estar desatualizados.</strong> Não foi possível ler a versão mais recente do Firebase. Recarregue a página para tentar de novo.</>}</span></div>}
+          <header className={`page-header ${activeSection === 'Início' && !showSystemHub ? 'page-header-hero' : ''}`}><div><h1>{pageTitle}</h1>{pageIntro && <p>{pageIntro}</p>}</div>{activeSection !== 'Início' || showSystemHub ? <hr className="road-line" aria-hidden="true" /> : null}</header>
+          {showSystemHub && <SystemHub user={user} permissions={systemPermissions} onOpen={system => { setShowSystemHub(false); setActiveSection(system === 'ferias' ? 'Férias' : 'Início'); window.history.pushState({}, '', system === 'ferias' ? '/ferias' : '/jornada'); }} />}
+          {!showSystemHub && <>
+            {activeSection === 'Início' && <section className="quick-grid" aria-label="Rotina do dia"><button type="button" className="quick-card" onClick={() => goTo('Importação')}><span className="quick-icon"><Icon name="upload" /></span><span><strong>1. Importar o dia</strong><small>Planilhas de ponto, escala e rastreador</small></span><Icon name="arrow" size={18} className="quick-arrow" /></button><button type="button" className="quick-card" onClick={() => goTo('Checklist')}><span className="quick-icon"><Icon name="check" /></span><span><strong>2. Conferir o checklist</strong><small>Validações e pendências da jornada</small></span><Icon name="arrow" size={18} className="quick-arrow" /></button><button type="button" className="quick-card" onClick={() => goTo('Relatórios')}><span className="quick-icon"><Icon name="chart" /></span><span><strong>3. Consultar relatórios</strong><small>HE.1, HE.2, HE.3, inter e intrajornada</small></span><Icon name="arrow" size={18} className="quick-arrow" /></button></section>}
+            {activeSection === 'Férias' && canAccessSystem(user?.email, 'ferias', systemPermissions) && <FeriasPanel user={user} motoristas={motoristas} />}
+            {activeSection === 'Acessos' && user?.email?.toLowerCase() === 'operacional4@transpinho.com' && <AccessManager user={user} />}
+            {activeSection === 'Importação' && <ImportacaoPanel draft={importDraft} onDraftChange={setImportDraft} onProcess={handleImportComplete} />}
+            {activeSection === 'Checklist' && <ChecklistHistory liveData={liveData} />}
+            {activeSection === 'Processamento' && <ProcessingPanel items={liveData?.items} />}
+            {activeSection === 'Relatórios' && <ReportsPanel items={liveData?.items} snapshots={liveData?.snapshots} motoristas={motoristas} checklistDetails={checklistDetails} />}
+            {activeSection === 'Cadastros' && <><MergeDriversPanel drivers={motoristas} acceptedPairs={acceptedDuplicatePairs} /><RegistersPanel items={liveData?.items} drivers={motoristas} acceptedPairs={acceptedDuplicatePairs} onDeleted={deletedId => setMotoristas(current => current.filter(driver => driver.id !== deletedId))} /></>}
+            {activeSection === 'Firebase' && <MigrationPanel onMigrated={snapshot => dashboardData?.items !== snapshot.items && window.dispatchEvent(new CustomEvent('jornada360:data-updated', { detail: snapshot }))} />}
+            {activeSection === 'Início' && <InicioDashboard snapshots={liveData?.snapshots || []} eventos={eventos} motoristas={motoristas} />}
+            {activeSection === 'Ocorrências' && <OcorrenciasPanel />}
+          </>}
+        </main>
+      </div>
+      {!showSystemHub && bottomItems.length > 0 && <nav className="bottom-nav" aria-label="Atalhos">{bottomItems.map(item => <button key={item.label} type="button" className={`bottom-nav-item ${activeSection === item.label ? 'active' : ''}`} aria-current={activeSection === item.label ? 'page' : undefined} onClick={() => goTo(item.label)}><Icon name={item.icon} />{item.navLabel || item.label}</button>)}<button type="button" className="bottom-nav-item" onClick={() => setNavOpen(true)} aria-expanded={navOpen} aria-controls="menu-lateral"><Icon name="menu" />Menu</button></nav>}
     </div>
   );
 }
