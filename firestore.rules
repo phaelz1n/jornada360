@@ -3,11 +3,18 @@ rules_version = '2';
 // Regras de Segurança do Cloud Firestore — Jornada360
 //
 // Princípios:
-// 1. O usuário precisa estar autenticado via Firebase Authentication (request.auth != null).
-// 2. Cada usuário acessa seus próprios dados de usuário em /users/{userId} e seus índices em /user_memberships/{userId}.
-// 3. Usuários autenticados têm permissão para criar, ler e atualizar empresas e suas subcoleções operacionais
-//    (config, time_records, pendings, audit_log, memberships, invites).
-// 4. Elimina dependências lentas ou falhas de sub-consultas exists() para documentos recém-criados.
+// 1. Tudo exige autenticação, exceto ler UM convite pelo código (o convidado ainda não tem conta).
+// 2. Cada usuário acessa só o próprio perfil (/users/{uid}) e o próprio índice (/user_memberships/{uid}).
+// 3. O acesso a uma empresa vem do vínculo tenants/{tenantId}/memberships/{uid}. O papel DESSE documento
+//    é a autoridade — o índice em /user_memberships é só conveniência de listagem.
+// 4. Papéis (espelham permissoesDoPapel em src/data/conjuntoRemoto.ts):
+//      administrador | rh   -> configuração, dados, pendências, auditoria
+//      gestor              -> lê dados; trata pendências
+//      auditor             -> lê dados e auditoria
+//      colaborador         -> lê pendências
+// 5. A trilha de auditoria é append-only: ninguém edita nem apaga.
+// 6. Entrar numa empresa só é possível (a) criando-a, ou (b) por convite nominal, de uso único,
+//    emitido por um administrador, com o e-mail da conta igual ao do convite.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -16,28 +23,144 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function emailDaConta() {
+      return request.auth.token.email.lower();
+    }
+
+    function vinculo(tenantId) {
+      return /databases/$(database)/documents/tenants/$(tenantId)/memberships/$(request.auth.uid);
+    }
+
+    function membro(tenantId) {
+      return autenticado() && exists(vinculo(tenantId));
+    }
+
+    function papelEm(tenantId) {
+      return get(vinculo(tenantId)).data.papel;
+    }
+
+    function temPapel(tenantId, papeis) {
+      return membro(tenantId) && papelEm(tenantId) in papeis;
+    }
+
+    function administrador(tenantId) {
+      return temPapel(tenantId, ['administrador']);
+    }
+
+    function criadorDaEmpresa(tenantId) {
+      return autenticado()
+        && get(/databases/$(database)/documents/tenants/$(tenantId)).data.criadoPor == request.auth.uid;
+    }
+
     // Perfil do usuário
     match /users/{userId} {
       allow read, write: if autenticado() && request.auth.uid == userId;
     }
 
-    // Índice de empresas do usuário (usuário -> tenants)
+    // Índice de empresas do usuário (usuário -> tenants). Só conveniência: não concede acesso a nada.
     match /user_memberships/{userId}/{document=**} {
       allow read, write: if autenticado() && request.auth.uid == userId;
     }
 
-    // Empresas (tenants) e todas as suas subcoleções operacionais
-    match /tenants/{tenantId} {
-      allow read, write: if autenticado();
+    // Convites. O ID do documento é o código (aleatório, longo). Ler por ID é público porque quem
+    // recebe o convite ainda não tem conta; listar não é permitido a ninguém além do administrador
+    // da empresa que emitiu.
+    match /convites/{codigo} {
+      allow get: if true;
 
-      match /{subcollection=**} {
-        allow read, write: if autenticado();
-      }
+      allow list: if autenticado() && administrador(resource.data.tenantId);
+
+      allow create: if autenticado()
+        && administrador(request.resource.data.tenantId)
+        && request.resource.data.aceitoEm == null;
+
+      // O convidado marca o convite como aceito (e só isso); o administrador pode alterar/revogar.
+      allow update: if autenticado() && (
+        administrador(resource.data.tenantId)
+        || (
+          resource.data.aceitoEm == null
+          && resource.data.email == emailDaConta()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aceitoEm', 'aceitoPor'])
+          && request.resource.data.aceitoPor == request.auth.uid
+        )
+      );
+
+      allow delete: if autenticado() && administrador(resource.data.tenantId);
     }
 
-    // Convites globais
-    match /convites/{codigoId} {
-      allow read, write: if autenticado();
+    // Empresas (tenants)
+    match /tenants/{tenantId} {
+      // Quem criou a empresa a enxerga mesmo antes de o vínculo existir (criação em etapas).
+      allow read: if membro(tenantId)
+        || (autenticado() && resource != null && resource.data.criadoPor == request.auth.uid);
+
+      allow create: if autenticado() && request.resource.data.criadoPor == request.auth.uid;
+
+      allow update: if temPapel(tenantId, ['administrador', 'rh']);
+      allow delete: if administrador(tenantId);
+
+      // Vínculos usuário <-> empresa
+      match /memberships/{userId} {
+        allow read: if autenticado() && (request.auth.uid == userId || administrador(tenantId));
+
+        // (a) o criador cria o próprio vínculo de administrador;
+        // (b) o convidado cria o próprio vínculo, com o papel do convite, citando o código;
+        // (c) um administrador vincula outra pessoa.
+        allow create: if autenticado() && (
+          (
+            request.auth.uid == userId
+            && criadorDaEmpresa(tenantId)
+            && request.resource.data.papel == 'administrador'
+          )
+          || (
+            request.auth.uid == userId
+            && request.resource.data.conviteCodigo is string
+            && get(/databases/$(database)/documents/convites/$(request.resource.data.conviteCodigo)).data.tenantId == tenantId
+            && get(/databases/$(database)/documents/convites/$(request.resource.data.conviteCodigo)).data.email == emailDaConta()
+            && get(/databases/$(database)/documents/convites/$(request.resource.data.conviteCodigo)).data.aceitoEm == null
+            && get(/databases/$(database)/documents/convites/$(request.resource.data.conviteCodigo)).data.papel == request.resource.data.papel
+          )
+          || administrador(tenantId)
+        );
+
+        allow update, delete: if administrador(tenantId);
+      }
+
+      // Configuração da empresa
+      match /config/{docId} {
+        allow read: if membro(tenantId);
+        // O criador grava a configuração inicial antes do vínculo ser lido de volta.
+        allow create: if criadorDaEmpresa(tenantId) || temPapel(tenantId, ['administrador', 'rh']);
+        allow update, delete: if temPapel(tenantId, ['administrador', 'rh']);
+      }
+
+      // Dias processados
+      match /time_records/{dateKey} {
+        allow read: if temPapel(tenantId, ['administrador', 'rh', 'gestor', 'auditor']);
+        allow write: if temPapel(tenantId, ['administrador', 'rh']);
+      }
+
+      // Pendências
+      match /pendings/{pendingId} {
+        allow read: if membro(tenantId);
+        allow write: if temPapel(tenantId, ['administrador', 'rh', 'gestor']);
+      }
+
+      // Trilha de auditoria: só acrescenta
+      match /audit_log/{entryId} {
+        allow read: if temPapel(tenantId, ['administrador', 'rh', 'auditor']);
+        allow create: if membro(tenantId);
+        allow update, delete: if false;
+      }
+
+      // Feedback do piloto: qualquer membro relata (como si mesmo); só administrador/RH lê
+      match /feedback/{feedbackId} {
+        allow create: if membro(tenantId) && request.resource.data.userId == request.auth.uid;
+        allow read: if temPapel(tenantId, ['administrador', 'rh']);
+        allow update, delete: if false;
+      }
+
+      // Qualquer outra subcoleção: negado por padrão (convites agora vivem em /convites).
     }
   }
 }

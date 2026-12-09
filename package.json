@@ -22,7 +22,8 @@
     "smoke": "node scripts/smoke.js",
     "start": "node server/index.js",
     "piloto": "node scripts/piloto.js",
-    "migrar:firebase": "node scripts/migrar-para-firebase.js"
+    "migrar:firebase": "node scripts/migrar-para-firebase.js",
+    "test:regras": "firebase emulators:exec --only firestore --project demo-jornada360 \"vitest run --config vitest.regras.config.ts\""
   },
   "dependencies": {
     "cors": "^2.8.6",
@@ -36,6 +37,7 @@
     "recharts": "^3.10.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.4",
@@ -44,6 +46,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.4",
     "@vitest/coverage-v8": "^3.2.7",
+    "firebase-tools": "^15.38.1",
     "jsdom": "^30.0.1",
     "oxlint": "^1.75.0",
     "typescript": "~6.0.2",

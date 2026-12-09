@@ -12,6 +12,7 @@
  * Escopo: todo relatório recebe já filtrado o que deve conter. Quem chama passa os dados do
  * workspace ativo e do período selecionado — este service nunca lê storage direto, então não há
  * como um relatório vazar dado de outra empresa. */
+import { dataLocalStr } from '../utils/dataLocal';
 import type { HEDiaComputed } from '../engine/useHEEngineData';
 import { minToStr } from '../engine/heEngineCore';
 import {
@@ -322,7 +323,7 @@ export function nomeArquivoCsv(tipo: TipoRelatorio, nomeEmpresa: string): string
     .replace(/[^a-zA-Z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .toLowerCase() || 'empresa';
-  return `jornada360-${tipo}-${empresa}-${new Date().toISOString().slice(0, 10)}.csv`;
+  return `jornada360-${tipo}-${empresa}-${dataLocalStr()}.csv`;
 }
 
 /* BOM UTF-8 no início: sem ele o Excel no Windows abre acentuação corrompida. */

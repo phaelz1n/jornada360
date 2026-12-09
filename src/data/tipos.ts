@@ -94,6 +94,11 @@ export interface ConjuntoRepositorios {
   salvarPendencia(workspaceId: string, pendencia: Pendencia): Promise<void>;
   revisarPendencia(workspaceId: string, id: string, decisao: 'aprovado' | 'reprovado', observacao?: string | null): Promise<void>;
 
+  /* ---- feedback e ciclo de vida da empresa ---- */
+  enviarFeedback(workspaceId: string, feedback: { categoria: string; mensagem: string; tela: string }): Promise<void>;
+  /** Exclusão lógica: a empresa some das listas, mas os dados e a auditoria são preservados. */
+  excluirEmpresa(workspaceId: string): Promise<void>;
+
   /* ---- auditoria e relatórios ---- */
   registrarAuditoria(workspaceId: string, entry: Omit<AuditEntry, 'id' | 'timestamp'>): Promise<void>;
   registrarExportacao(workspaceId: string, tipo: string, formatoOuDescricao: string): Promise<void>;

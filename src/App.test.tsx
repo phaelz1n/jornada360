@@ -1,28 +1,36 @@
-/* Testes de INTERFACE dos fluxos críticos (Fase 4).
+/* Testes de INTERFACE dos fluxos críticos, sobre o Firebase.
  *
  * O que estes testes protegem, e que nenhum teste de regra de negócio protege: a pessoa certa
  * vendo a tela certa. Um erro aqui não é um número errado — é alguém entrando sem sessão, ou
  * ficando preso fora do sistema, ou vendo dados de uma empresa que não é dele.
  *
+ * O Firebase é substituído por um dublê (src/testing/firebaseFalso.ts). Quem pode ler o quê no
+ * Firestore é testado à parte, no emulador (`npm run test:regras`); o fluxo de convite, em
+ * firebase/convites.test.ts. Aqui só se testa como a TELA reage.
+ *
  * Cobertura deliberada: portão de entrada, login, logout, guarda de rota, escolha de empresa,
- * carregamento, erro de rede, sessão expirada, acesso negado, demonstração e isolamento visual.
+ * carregamento, falha ao carregar, sessão derrubada, empresa suspensa, permissões e demonstração.
  * Não se testa aparência: nada aqui verifica cor, espaçamento ou existência de `<div>`. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import App from './App';
-import {
-  cenarioAutenticado,
-  instalarServidorFalso,
-  limparServidorFalso,
-  responder,
-  servidorForaDoAr,
-  tenant,
-  USUARIO,
-  chamadas,
-} from './testing/servidorFalso';
 
-const fetchOriginal = globalThis.fetch;
+vi.mock('./firebase/config', async () => (await import('./testing/firebaseFalso')).moduloConfig);
+vi.mock('./firebase/auth', async () => (await import('./testing/firebaseFalso')).moduloAuth);
+vi.mock('./data/conjuntoRemoto', async () => (await import('./testing/firebaseFalso')).moduloConjunto);
+
+import App from './App';
+import { ErroApi } from './api/client';
+import {
+  aceitarLogin,
+  cenarioAutenticado,
+  cenarioVisitante,
+  dadosDaEmpresa,
+  derrubarSessao,
+  estado,
+  resetar,
+  tenant,
+} from './testing/firebaseFalso';
 
 /* "Dashboard Executivo" aparece três vezes na tela montada (link da barra lateral, título da barra
  * superior e cabeçalho da página). Buscar pelo CABEÇALHO é o que responde à pergunta certa: a
@@ -40,15 +48,19 @@ async function abrirAbaDeConfiguracoes(nome: string) {
   await userEvent.click(aba);
 }
 
+async function entrarNaEmpresa(nome = 'Empresa Alpha') {
+  await userEvent.click(await screen.findByText(nome));
+}
+
 beforeEach(() => {
   localStorage.clear();
+  resetar();
   window.history.pushState({}, '', '/bem-vindo');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 afterEach(() => {
   cleanup();
-  limparServidorFalso();
-  globalThis.fetch = fetchOriginal;
   vi.restoreAllMocks();
 });
 
@@ -56,10 +68,7 @@ afterEach(() => {
 
 describe('portão de entrada', () => {
   it('mostra os três caminhos e NÃO coloca ninguém dentro de uma empresa', async () => {
-    instalarServidorFalso();
-    responder((url) => (url.includes('/api/saude') ? { status: 200, corpo: { ok: true } } : undefined));
-    responder((url) => (url.includes('/api/auth/eu') ? { status: 401, corpo: { mensagem: 'Sessão inválida.' } } : undefined));
-
+    cenarioVisitante();
     render(<App />);
 
     expect(await screen.findByText('Criar minha empresa')).toBeDefined();
@@ -67,14 +76,16 @@ describe('portão de entrada', () => {
     expect(screen.getByText('Já tenho acesso')).toBeDefined();
     /* A barra lateral só existe dentro do sistema. Vê-la aqui significaria ter entrado sem escolher. */
     expect(screen.queryByRole('heading', { name: 'Dashboard Executivo', level: 1 })).toBeNull();
+    expect(estado.pedidosDeDados).toEqual([]);
   });
 
-  it('diz que o servidor está fora do ar em vez de deixar botões mortos sem explicação', async () => {
-    servidorForaDoAr();
+  it('sem Firebase configurado, diz isso em vez de deixar botões mortos sem explicação', async () => {
+    cenarioVisitante();
+    estado.configurado = false;
     render(<App />);
 
     expect(await screen.findByText(/Servidor não encontrado/i)).toBeDefined();
-    /* A demonstração é local: ela continua disponível justamente quando o servidor não está. */
+    /* A demonstração é local: ela continua disponível justamente quando o Firebase não está. */
     expect(screen.getByText('Ver demonstração')).toBeDefined();
   });
 });
@@ -82,19 +93,16 @@ describe('portão de entrada', () => {
 /* ---------------------------------------------------------------- login */
 
 describe('login', () => {
-  it('entra com e-mail e senha e passa a mostrar as empresas da conta', async () => {
-    instalarServidorFalso();
-    responder((url) => (url.includes('/api/saude') ? { status: 200, corpo: { ok: true } } : undefined));
-    responder((url) => (url.includes('/api/auth/eu') ? { status: 401, corpo: { mensagem: 'Sessão inválida.' } } : undefined));
-    responder((url) =>
-      url.includes('/api/auth/entrar')
-        ? { status: 200, corpo: { expiraEm: '2030-01-01T00:00:00Z', usuario: USUARIO, tenants: [tenant()] } }
-        : undefined,
-    );
-
+  async function irParaOLogin() {
     render(<App />);
     await userEvent.click(await screen.findByText('Já tenho acesso'));
+  }
 
+  it('entra com e-mail e senha e passa a mostrar as empresas da conta', async () => {
+    cenarioVisitante();
+    aceitarLogin('ana@empresa.test', 'senha-forte-123');
+
+    await irParaOLogin();
     await userEvent.type(await screen.findByLabelText('E-mail'), 'ana@empresa.test');
     await userEvent.type(screen.getByLabelText('Senha'), 'senha-forte-123');
     await userEvent.click(screen.getByRole('button', { name: /Entrar/i }));
@@ -103,18 +111,23 @@ describe('login', () => {
     expect(screen.getByText('Empresa Alpha')).toBeDefined();
   });
 
-  it('mostra a recusa do servidor sem revelar se o e-mail existe', async () => {
-    instalarServidorFalso();
-    responder((url) => (url.includes('/api/saude') ? { status: 200, corpo: { ok: true } } : undefined));
-    responder((url) => (url.includes('/api/auth/eu') ? { status: 401, corpo: { mensagem: 'x' } } : undefined));
-    responder((url) =>
-      url.includes('/api/auth/entrar')
-        ? { status: 401, corpo: { erro: 'credenciais_invalidas', mensagem: 'E-mail ou senha incorretos.' } }
-        : undefined,
-    );
+  it('o e-mail digitado com maiúsculas e espaços ainda entra (é normalizado)', async () => {
+    cenarioVisitante();
+    aceitarLogin('ana@empresa.test', 'senha-forte-123');
 
-    render(<App />);
-    await userEvent.click(await screen.findByText('Já tenho acesso'));
+    await irParaOLogin();
+    await userEvent.type(await screen.findByLabelText('E-mail'), '  Ana@Empresa.Test ');
+    await userEvent.type(screen.getByLabelText('Senha'), 'senha-forte-123');
+    await userEvent.click(screen.getByRole('button', { name: /Entrar/i }));
+
+    expect(await screen.findByText(/Olá,/)).toBeDefined();
+  });
+
+  it('mostra a recusa sem revelar se o e-mail existe', async () => {
+    cenarioVisitante();
+    aceitarLogin('ana@empresa.test', 'senha-forte-123');
+
+    await irParaOLogin();
     await userEvent.type(await screen.findByLabelText('E-mail'), 'ana@empresa.test');
     await userEvent.type(screen.getByLabelText('Senha'), 'errada12345');
     await userEvent.click(screen.getByRole('button', { name: /Entrar/i }));
@@ -126,17 +139,10 @@ describe('login', () => {
   });
 
   it('nunca guarda a senha nem o token no armazenamento do navegador', async () => {
-    instalarServidorFalso();
-    responder((url) => (url.includes('/api/saude') ? { status: 200, corpo: { ok: true } } : undefined));
-    responder((url) => (url.includes('/api/auth/eu') ? { status: 401, corpo: { mensagem: 'x' } } : undefined));
-    responder((url) =>
-      url.includes('/api/auth/entrar')
-        ? { status: 200, corpo: { expiraEm: '2030-01-01T00:00:00Z', usuario: USUARIO, tenants: [tenant()] } }
-        : undefined,
-    );
+    cenarioVisitante();
+    aceitarLogin('ana@empresa.test', 'senha-forte-123');
 
-    render(<App />);
-    await userEvent.click(await screen.findByText('Já tenho acesso'));
+    await irParaOLogin();
     await userEvent.type(await screen.findByLabelText('E-mail'), 'ana@empresa.test');
     await userEvent.type(screen.getByLabelText('Senha'), 'senha-forte-123');
     await userEvent.click(screen.getByRole('button', { name: /Entrar/i }));
@@ -146,15 +152,29 @@ describe('login', () => {
     expect(tudo).not.toContain('senha-forte-123');
     expect(tudo).not.toMatch(/token/i);
   });
+
+  it('quem não tem nenhuma empresa vinculada entra no portão, não numa empresa qualquer', async () => {
+    /* É o caso do usuário convidado cujo vínculo nunca foi gravado: antes ficava sem dado e sem
+     * explicação. Agora o portão mostra que não há empresa e oferece os caminhos. */
+    cenarioVisitante();
+    aceitarLogin('ana@empresa.test', 'senha-forte-123', []);
+
+    await irParaOLogin();
+    await userEvent.type(await screen.findByLabelText('E-mail'), 'ana@empresa.test');
+    await userEvent.type(screen.getByLabelText('Senha'), 'senha-forte-123');
+    await userEvent.click(screen.getByRole('button', { name: /Entrar/i }));
+
+    expect(await screen.findByText(/Olá,/)).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Dashboard Executivo', level: 1 })).toBeNull();
+    expect(estado.pedidosDeDados).toEqual([]);
+  });
 });
 
 /* ---------------------------------------------------------------- guarda de rota */
 
 describe('guarda de rota', () => {
   it('não monta o sistema para quem não está autenticado, mesmo indo direto na URL', async () => {
-    instalarServidorFalso();
-    responder((url) => (url.includes('/api/saude') ? { status: 200, corpo: { ok: true } } : undefined));
-    responder((url) => (url.includes('/api/auth/eu') ? { status: 401, corpo: { mensagem: 'x' } } : undefined));
+    cenarioVisitante();
 
     window.history.pushState({}, '', '/configuracoes');
     render(<App />);
@@ -173,12 +193,11 @@ describe('guarda de rota', () => {
 
     expect(await screen.findByText(/Olá,/)).toBeDefined();
     expect(localStorage.getItem('jornada360:activeWorkspaceId')).toBeNull();
+    expect(estado.pedidosDeDados).not.toContain('ten-de-outra-pessoa');
   });
 
   it('as páginas públicas continuam abertas sem sessão', async () => {
-    instalarServidorFalso();
-    responder((url) => (url.includes('/api/saude') ? { status: 200, corpo: { ok: true } } : undefined));
-    responder((url) => (url.includes('/api/auth/eu') ? { status: 401, corpo: { mensagem: 'x' } } : undefined));
+    cenarioVisitante();
 
     window.history.pushState({}, '', '/portfolio');
     render(<App />);
@@ -190,47 +209,31 @@ describe('guarda de rota', () => {
 /* ---------------------------------------------------------------- empresa ativa */
 
 describe('empresa ativa', () => {
-  it('entra na empresa escolhida e carrega o dado dela do servidor', async () => {
+  it('entra na empresa escolhida e carrega o dado dela do banco', async () => {
     cenarioAutenticado();
     render(<App />);
 
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+    await entrarNaEmpresa();
 
     expect(await esperarSistemaAberto()).toBeDefined();
-    /* O cadastro veio da API — nenhuma tela leu `localStorage` para montar isto. */
-    expect(chamadas.some((c) => /\/api\/tenants\/ten-1$/.test(c.url))).toBe(true);
+    /* O cadastro veio do banco — nenhuma tela leu `localStorage` para montar isto. */
+    expect(estado.pedidosDeDados).toContain('ten-1');
   });
 
-  it('envia o tenant na URL e NUNCA no corpo da requisição', async () => {
-    cenarioAutenticado();
+  it('pede dados SÓ da empresa escolhida, nunca de outra da mesma conta', async () => {
+    cenarioAutenticado({ tenants: [tenant(), tenant({ id: 'ten-2', nome: 'Empresa Beta' })] });
     render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+
+    await entrarNaEmpresa('Empresa Alpha');
     await esperarSistemaAberto();
 
-    for (const c of chamadas) {
-      const corpo = JSON.stringify(c.corpo ?? {});
-      expect(corpo).not.toContain('tenantId');
-      expect(corpo).not.toContain('ten-1');
-    }
-  });
-
-  it('toda requisição leva o cabeçalho anti-CSRF que o servidor exige', async () => {
-    cenarioAutenticado();
-    render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
-    await esperarSistemaAberto();
-
-    expect(chamadas.length).toBeGreaterThan(0);
-    for (const c of chamadas) {
-      if (c.url.includes('/api/saude')) continue;
-      expect(c.cabecalhos['x-jornada-cliente']).toBe('web');
-    }
+    expect(new Set(estado.pedidosDeDados)).toEqual(new Set(['ten-1']));
   });
 
   it('mostra o seletor com as empresas da conta mais a demonstração', async () => {
     cenarioAutenticado({ tenants: [tenant(), tenant({ id: 'ten-2', nome: 'Empresa Beta' })] });
     render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+    await entrarNaEmpresa();
     await esperarSistemaAberto();
 
     const opcoes = [...document.querySelectorAll('.topbar option')].map((o) => o.textContent);
@@ -240,63 +243,69 @@ describe('empresa ativa', () => {
   });
 });
 
-/* ---------------------------------------------------------------- estados de rede */
+/* ---------------------------------------------------------------- estados de carregamento e falha */
 
 describe('estados de carregamento e falha', () => {
   it('mostra que está carregando enquanto o dado da empresa não chegou', async () => {
     cenarioAutenticado();
     /* Segura o cadastro para que o estado de carregamento fique visível. */
     let liberar: () => void = () => {};
-    const espera = new Promise<void>((r) => {
-      liberar = r;
-    });
-    const fetchAnterior = globalThis.fetch;
-    globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(entrada);
-      if (/\/api\/tenants\/[^/]+$/.test(url)) await espera;
-      return fetchAnterior(entrada, init);
-    }) as typeof fetch;
+    const espera = new Promise<void>((r) => { liberar = r; });
+    estado.carregarTudo = async () => {
+      await espera;
+      return dadosDaEmpresa();
+    };
 
     render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+    await entrarNaEmpresa();
 
     expect(await screen.findByText(/Carregando os dados da empresa/i)).toBeDefined();
     liberar();
     expect(await esperarSistemaAberto()).toBeDefined();
   });
 
-  it('quando o servidor cai ao abrir a empresa, explica e oferece voltar — não mostra tela vazia', async () => {
+  it('quando o banco falha ao atualizar, explica e oferece voltar — não mostra tela vazia', async () => {
     cenarioAutenticado();
     render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+    await entrarNaEmpresa();
     await esperarSistemaAberto();
 
-    servidorForaDoAr();
+    estado.carregarTudo = async () => { throw new Error('Firestore indisponível no momento.'); };
     await userEvent.click(screen.getByTitle(/Buscar as alterações mais recentes/i));
 
-    expect(await screen.findByText(/Não foi possível conectar ao servidor/i)).toBeDefined();
+    expect(await screen.findByText(/Não foi possível carregar/i)).toBeDefined();
+    expect(screen.getByText(/Firestore indisponível no momento/i)).toBeDefined();
+    expect(screen.getByText(/Voltar para a escolha de empresa/i)).toBeDefined();
+  });
+
+  it('permissão negada pelo banco aparece como explicação, não como tela vazia', async () => {
+    cenarioAutenticado();
+    estado.carregarTudo = async () => {
+      throw new ErroApi('permissao', 'Missing or insufficient permissions.', 403);
+    };
+    render(<App />);
+    await entrarNaEmpresa();
+
+    expect(await screen.findByText(/Seu perfil não permite/i, undefined, { timeout: 3000 })).toBeDefined();
     expect(screen.getByText(/Voltar para a escolha de empresa/i)).toBeDefined();
   });
 
   /* Sessão que cai no meio do uso precisa levar de volta ao login. Sem isso a tela ficaria montada
    * com dado velho e todo clique falharia em silêncio. */
-  it('derruba a sessão quando qualquer requisição responde 401', async () => {
+  it('derruba a sessão quando o Firebase informa que o usuário saiu', async () => {
     cenarioAutenticado();
     render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+    await entrarNaEmpresa();
     await esperarSistemaAberto();
 
-    limparServidorFalso();
-    instalarServidorFalso();
-    responder(() => ({ status: 401, corpo: { erro: 'nao_autenticado', mensagem: 'Sessão inválida ou expirada.' } }));
-
-    await userEvent.click(screen.getByTitle(/Buscar as alterações mais recentes/i));
+    derrubarSessao();
 
     await waitFor(
       () => expect(screen.queryByRole('heading', { name: 'Dashboard Executivo', level: 1 })).toBeNull(),
       { timeout: 3000 },
     );
     expect(await screen.findByText('Criar minha empresa')).toBeDefined();
+    expect(localStorage.getItem('jornada360:activeWorkspaceId')).toBeNull();
   });
 });
 
@@ -304,17 +313,16 @@ describe('estados de carregamento e falha', () => {
 
 describe('permissões na interface', () => {
   it('quem não pode escrever no cadastro não recebe o botão de adicionar habilitado', async () => {
-    /* Auditor: lê e exporta, nunca altera. O servidor recusaria de qualquer forma — isto é
-     * conveniência, para não oferecer o que vai ser negado. */
-    const auditor = tenant({ papel: 'auditor', permissoes: ['config:ler', 'dados:ler', 'pendencia:ler', 'auditoria:ler', 'relatorio:exportar'] });
+    /* Auditor: lê e exporta, nunca altera. As regras do Firestore recusariam de qualquer forma —
+     * isto é conveniência, para não oferecer o que vai ser negado. */
+    const permissoes = ['config:ler', 'dados:ler', 'pendencia:ler', 'auditoria:ler', 'relatorio:exportar'];
     cenarioAutenticado({
-      tenants: [auditor],
-      cadastro: { papel: 'auditor', permissoes: auditor.permissoes },
+      tenants: [tenant({ papel: 'auditor', permissoes })],
+      dados: { papel: 'auditor', permissoes },
     });
 
-    window.history.pushState({}, '', '/bem-vindo');
     render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+    await entrarNaEmpresa();
     await esperarSistemaAberto();
 
     await abrirAbaDeConfiguracoes('Setores');
@@ -326,7 +334,7 @@ describe('permissões na interface', () => {
   it('administrador recebe o botão habilitado', async () => {
     cenarioAutenticado();
     render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+    await entrarNaEmpresa();
     await esperarSistemaAberto();
 
     await abrirAbaDeConfiguracoes('Setores');
@@ -334,13 +342,29 @@ describe('permissões na interface', () => {
     const adicionar = await screen.findByRole('button', { name: 'Adicionar' }, { timeout: 3000 });
     expect((adicionar as HTMLButtonElement).disabled).toBe(false);
   });
+
+  it('colaborador (só lê pendências) não vê o menu de configurações habilitado para escrever', async () => {
+    cenarioAutenticado({
+      tenants: [tenant({ papel: 'colaborador', permissoes: ['pendencia:ler'] })],
+      dados: { papel: 'colaborador', permissoes: ['pendencia:ler'] },
+    });
+    render(<App />);
+    await entrarNaEmpresa();
+    await esperarSistemaAberto();
+
+    await abrirAbaDeConfiguracoes('Setores');
+
+    const adicionar = await screen.findByRole('button', { name: 'Adicionar' }, { timeout: 3000 });
+    expect((adicionar as HTMLButtonElement).disabled).toBe(true);
+  });
 });
 
 /* ---------------------------------------------------------------- demonstração */
 
 describe('demonstração', () => {
-  it('abre sem conta e sem servidor', async () => {
-    servidorForaDoAr();
+  it('abre sem conta e sem Firebase', async () => {
+    cenarioVisitante();
+    estado.configurado = false;
     render(<App />);
 
     await userEvent.click(await screen.findByText('Ver demonstração'));
@@ -349,36 +373,20 @@ describe('demonstração', () => {
     expect(screen.getByText(/AMBIENTE DEMONSTRAÇÃO/)).toBeDefined();
   });
 
-  it('não pede nenhuma requisição de empresa ao servidor — é inteiramente local', async () => {
+  it('não consulta nenhuma empresa no banco — é inteiramente local', async () => {
     cenarioAutenticado();
     render(<App />);
     await userEvent.click(await screen.findByText('Ver demonstração'));
     await esperarSistemaAberto();
 
-    expect(chamadas.some((c) => c.url.includes('/api/tenants/'))).toBe(false);
+    expect(estado.pedidosDeDados).toEqual([]);
   });
 });
 
-/* ---------------------------------------------------------------- programa piloto */
+/* ---------------------------------------------------------------- empresa suspensa */
 
-describe('programa piloto na interface', () => {
-  it('com o cadastro fechado, o portão não oferece criar empresa e explica por quê', async () => {
-    instalarServidorFalso();
-    responder((url) => (url.includes('/api/saude') ? { status: 200, corpo: { ok: true } } : undefined));
-    responder((url) => (url.includes('/api/auth/modo') ? { status: 200, corpo: { cadastroAberto: false } } : undefined));
-    responder((url) => (url.includes('/api/auth/eu') ? { status: 401, corpo: { mensagem: 'Sessão inválida.' } } : undefined));
-
-    render(<App />);
-
-    /* A demonstração e a entrada continuam abertas: fechar o cadastro fecha a porta de quem chega
-     * sozinho, não a de quem já foi convidado nem a de quem só quer conhecer. */
-    expect(await screen.findByText('Ver demonstração')).toBeDefined();
-    expect(screen.getByText('Já tenho acesso')).toBeDefined();
-    expect(screen.queryByText('Criar minha empresa')).toBeNull();
-    expect(screen.getByText(/Programa piloto/i)).toBeDefined();
-  });
-
-  it('mostra a empresa suspensa na lista, marcada, em vez de fazê-la sumir', async () => {
+describe('empresa suspensa', () => {
+  it('aparece na lista, marcada, em vez de sumir', async () => {
     /* Sumir seria lido como "minha empresa foi excluída". A pessoa precisa ver que ela existe e
      * que o acesso é que está pausado. */
     cenarioAutenticado({ tenants: [tenant({ status: 'suspensa' })] });
@@ -391,22 +399,16 @@ describe('programa piloto na interface', () => {
 
   it('traduz a recusa por empresa suspensa em explicação, não em "acesso negado"', async () => {
     cenarioAutenticado({ tenants: [tenant({ status: 'suspensa' })] });
-    /* O carregamento do cadastro passa a receber a recusa do servidor. Esta rota entra na frente
-     * da que `cenarioAutenticado` instalou. */
-    responder((url, init) =>
-      /\/api\/tenants\/[^/]+$/.test(url) && (init.method ?? 'GET') === 'GET'
-        ? {
-            status: 403,
-            corpo: {
-              erro: 'empresa_suspensa',
-              mensagem: 'O acesso desta empresa está suspenso. Seus dados estão preservados — fale com o Jornada360 para reativar.',
-            },
-          }
-        : undefined,
-    );
+    estado.carregarTudo = async () => {
+      throw new ErroApi(
+        'permissao',
+        'O acesso desta empresa está suspenso. Seus dados estão preservados — fale com o Jornada360 para reativar.',
+        403,
+      );
+    };
 
     render(<App />);
-    await userEvent.click(await screen.findByText('Empresa Alpha'));
+    await entrarNaEmpresa();
 
     expect(await screen.findByText(/acesso desta empresa está suspenso/i, undefined, { timeout: 3000 })).toBeDefined();
     expect(screen.queryByText(/Seu perfil não permite/i)).toBeNull();
@@ -415,5 +417,18 @@ describe('programa piloto na interface', () => {
      * a tela de erro voltava a se desenhar por cima do portão. */
     await userEvent.click(screen.getByRole('button', { name: /Voltar para a escolha de empresa/i }));
     expect(await screen.findByText('Ver demonstração')).toBeDefined();
+  });
+});
+
+/* ---------------------------------------------------------------- criação de conta */
+
+describe('abertura do cadastro', () => {
+  it('o portão oferece criar empresa, já que o cadastro com Firebase é aberto', async () => {
+    cenarioVisitante();
+    render(<App />);
+
+    expect(await screen.findByText('Criar minha empresa')).toBeDefined();
+    /* O texto de "programa piloto" só aparece quando o cadastro está fechado. */
+    expect(screen.queryByText(/Programa piloto/i)).toBeNull();
   });
 });

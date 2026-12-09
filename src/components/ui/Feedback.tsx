@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { CheckCircle2, Loader2, MessageSquarePlus, X } from 'lucide-react';
 import { useSessao } from '../../workspace/WorkspaceContext';
-import { api, ErroApi } from '../../api/client';
 
 /* Canal de feedback do programa piloto.
  *
@@ -25,7 +24,7 @@ const CATEGORIAS = [
 ] as const;
 
 export function BotaoFeedback() {
-  const { workspaceIdAtivo, modo } = useSessao();
+  const { workspaceIdAtivo, modo, repositorios } = useSessao();
   const local = useLocation();
 
   const [aberto, setAberto] = useState(false);
@@ -55,7 +54,7 @@ export function BotaoFeedback() {
     setErro(null);
     setEnviando(true);
     try {
-      await api.post(`/api/tenants/${encodeURIComponent(workspaceIdAtivo!)}/feedback`, {
+      await repositorios.enviarFeedback(workspaceIdAtivo!, {
         categoria,
         mensagem: mensagem.trim(),
         tela: local.pathname,
@@ -63,7 +62,7 @@ export function BotaoFeedback() {
       setEnviado(true);
       setMensagem('');
     } catch (err) {
-      setErro(err instanceof ErroApi ? err.message : 'Não foi possível enviar agora.');
+      setErro(err instanceof Error && err.message ? err.message : 'Não foi possível enviar agora.');
     } finally {
       setEnviando(false);
     }

@@ -14,10 +14,9 @@ import { useWorkspace } from '../../workspace/WorkspaceContext';
 import { useAuth, mensagemDeErro } from '../../auth/AuthContext';
 import { resumirWorkspace } from '../../services/workspaceService';
 import { PAPEL_LABEL, normalizarPapel } from '../../domain';
-import { api } from '../../api/client';
 
 export function EmpresasTab() {
-  const { workspace, workspaceIdAtivo, empresas, setWorkspaceAtivo, sairDoWorkspace, dias, modo, pode } = useWorkspace();
+  const { workspace, workspaceIdAtivo, empresas, setWorkspaceAtivo, sairDoWorkspace, dias, modo, pode, repositorios } = useWorkspace();
   const { criarEmpresa, recarregarSessao } = useAuth();
 
   const [nomeNovo, setNomeNovo] = useState('');
@@ -49,13 +48,13 @@ export function EmpresasTab() {
    * explícita, e só para quem tem a permissão — que o servidor verifica de novo. */
   async function remover(id: string, nome: string) {
     const ok = window.confirm(
-      `Excluir a empresa "${nome}"?\n\nIsso apaga definitivamente, no servidor, a configuração dela, todos os dias processados, as pendências e a trilha de auditoria. Esta ação não pode ser desfeita.`,
+      `Excluir a empresa "${nome}"?\n\nA empresa deixa de aparecer para todos os usuários. Os dados e a trilha de auditoria ficam preservados no banco, e a recuperação depende do suporte.`,
     );
     if (!ok) return;
 
     setOcupado(true);
     try {
-      await api.delete(`/api/tenants/${encodeURIComponent(id)}`);
+      await repositorios.excluirEmpresa(id);
       if (id === workspaceIdAtivo) sairDoWorkspace();
       await recarregarSessao();
       setErro(null);

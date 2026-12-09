@@ -13,6 +13,7 @@
  * funções puras, sem simular storage nenhum.
  *
  * Arquitetura: UI → (este service, puro) → conjunto de repositórios → localStorage OU API. */
+import { dataLocalStr } from '../utils/dataLocal';
 import type { HEDiaComputed, HEItemComputed } from '../engine/useHEEngineData';
 import { normName } from '../engine/heEngineCore';
 import type { Employee } from '../domain';
@@ -212,7 +213,7 @@ export function atualizarPrazo(pendencia: Pendencia, prazo: string | null): Pend
 export function sugerirPrazo(pendencia: Pendencia, prazoPadraoDias: number): string {
   const base = new Date(pendencia.criadaEm);
   base.setDate(base.getDate() + prazoPadraoDias);
-  return base.toISOString().slice(0, 10);
+  return dataLocalStr(base);
 }
 
 /* Aprovação e reprovação NÃO estão aqui de propósito.

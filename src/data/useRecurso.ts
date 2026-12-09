@@ -56,7 +56,19 @@ export function useRecurso<T>(
   }, []);
 
   const carregar = useCallback(async () => {
-    if (!habilitado) return;
+    if (!habilitado) {
+      /* Desabilitar = soltar o recurso (ex.: sair da empresa ativa). O erro e os dados do
+       * carregamento anterior precisam ir junto: senão a tela de erro continuava desenhada por
+       * cima do portão e o botão "Voltar para a escolha de empresa" parecia não fazer nada.
+       * Também invalida qualquer carregamento ainda em voo. */
+      geracaoRef.current += 1;
+      if (montadoRef.current) {
+        setErro(null);
+        setDados(null);
+        setEstado('ocioso');
+      }
+      return;
+    }
 
     const geracao = ++geracaoRef.current;
     if (montadoRef.current) {

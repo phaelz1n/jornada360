@@ -126,15 +126,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return tenant;
   }, [aplicar]);
 
-  /* Convites: funcionalidade pode ser implementada com Firestore em versão futura.
-   * Por ora, um convite é um documento em /convites/{codigo} com email + tenantId + papel. */
-  const resgatarConvite = useCallback(async (_codigo: string) => {
-    console.warn('resgatarConvite: não implementado no modo Firebase ainda.');
+  /* Convites: documento em /convites/{codigo} (tenantId, e-mail, papel, validade). Ver firebase/auth.ts. */
+  const resgatarConvite = useCallback(async (codigo: string) => {
+    const novos = await firebaseAuth.resgatarConviteFirestore(codigo);
+    setTenants(novos);
   }, []);
 
-  const aceitarConvite = useCallback(async (_dados: { codigo: string; nome: string; senha: string }) => {
-    console.warn('aceitarConvite: não implementado no modo Firebase ainda.');
-  }, []);
+  const aceitarConvite = useCallback(async (dados: { codigo: string; nome: string; senha: string }) => {
+    const r = await firebaseAuth.aceitarConviteFirestore(dados);
+    aplicar({ usuario: r.usuario, tenants: r.tenants });
+  }, [aplicar]);
 
   const recarregarSessao = useCallback(async () => {
     const eu = await firebaseAuth.quemSouEu();

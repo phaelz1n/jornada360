@@ -3,7 +3,6 @@ import { AlertTriangle, CheckCircle2, CloudUpload, Info, Loader2, Trash2 } from 
 import { TimeRecordRepository } from '../../repositories/TimeRecordRepository';
 import { PendingRepository } from '../../repositories/PendingRepository';
 import { useSessao } from '../../workspace/WorkspaceContext';
-import { api, ErroApi } from '../../api/client';
 import type { DiaBruto } from '../../data/tipos';
 import type { Pendencia } from '../../domain';
 
@@ -20,8 +19,6 @@ import type { Pendencia } from '../../domain';
  * CONTAGEM NO SERVIDOR → só então oferecer a limpeza local. A limpeza é um passo separado, nunca
  * automático, e só fica disponível depois que o servidor confirmou o que recebeu. */
 
-const TAMANHO_LOTE = 25;
-
 interface Achado {
   dias: DiaBruto[];
   pendencias: Pendencia[];
@@ -35,7 +32,7 @@ interface Resultado {
 }
 
 export function MigracaoTab() {
-  const { workspaceIdAtivo, modo, recarregar, empresas } = useSessao();
+  const { workspaceIdAtivo, modo, recarregar, empresas, repositorios } = useSessao();
 
   const [achado, setAchado] = useState<Achado | null>(null);
   const [origem, setOrigem] = useState<string>('');
@@ -97,28 +94,32 @@ export function MigracaoTab() {
     setProgresso(0);
 
     try {
-      let ultimo: Resultado | null = null;
-      /* Em lotes: um ano de dias processados passa do limite de corpo do servidor numa requisição
-       * só. Lotes também dão progresso visível, em vez de uma espera muda. */
-      for (let i = 0; i < achado.dias.length; i += TAMANHO_LOTE) {
-        const lote = achado.dias.slice(i, i + TAMANHO_LOTE);
-        ultimo = await api.post<Resultado>(`/api/tenants/${encodeURIComponent(workspaceIdAtivo)}/importar`, {
-          dias: lote,
-          pendencias: [],
-        });
-        setProgresso(Math.min(i + TAMANHO_LOTE, achado.dias.length));
+      /* Dia a dia, com progresso visível. As pendências vão por último, depois que os dias que as
+       * originam já estão gravados. A gravação é idempotente (merge por id), então repetir o envio
+       * após uma falha no meio não duplica nada. */
+      let feitos = 0;
+      for (const dia of achado.dias) {
+        await repositorios.salvarDia(workspaceIdAtivo, dia);
+        feitos += 1;
+        setProgresso(feitos);
+      }
+      for (const p of achado.pendencias) {
+        await repositorios.salvarPendencia(workspaceIdAtivo, p);
       }
 
-      /* As pendências vão por último, depois que os dias que as originam já estão no servidor. */
-      ultimo = await api.post<Resultado>(`/api/tenants/${encodeURIComponent(workspaceIdAtivo)}/importar`, {
-        dias: [],
-        pendencias: achado.pendencias,
-      });
+      /* Conferência: o que ficou no banco, lido de volta — é o que libera a limpeza local. */
+      const estado = await repositorios.carregarTudo(workspaceIdAtivo);
+      const ultimo: Resultado = {
+        diasGravados: achado.dias.length,
+        pendenciasGravadas: achado.pendencias.length,
+        diasNoServidor: estado.dias.length,
+        pendenciasNoServidor: estado.pendencias.length,
+      };
 
       setResultado(ultimo);
       await recarregar();
     } catch (e) {
-      setErro(e instanceof ErroApi ? e.message : 'Não foi possível enviar os dados.');
+      setErro(e instanceof Error && e.message ? e.message : 'Não foi possível enviar os dados.');
     } finally {
       setEnviando(false);
     }

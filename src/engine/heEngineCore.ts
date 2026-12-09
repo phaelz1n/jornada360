@@ -71,8 +71,12 @@ export function normName(s: string | null | undefined): string {
 }
 
 export function minToStr(m: number): string {
-  const h = Math.floor(m / 60);
-  const mm = m % 60;
+  /* Valor que não é número finito não vira "NaN:NaN" na tela: vira um marcador explícito. */
+  if (!Number.isFinite(m)) return '--:--';
+  if (m < 0) return '-' + minToStr(-m);
+  const total = Math.round(m);
+  const h = Math.floor(total / 60);
+  const mm = total % 60;
   return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
 }
 
@@ -83,7 +87,9 @@ export function minToStrSigned(m: number): string {
 /* HE corrigida manualmente sempre tem prioridade sobre o HE.1 original lido do espelho. */
 export function heEfetivo(it: HEItemRaw, c?: HECaseState): number {
   const cor = c?.heCorrigida;
-  return cor !== undefined && cor !== null && !Number.isNaN(cor) ? cor : it.he1min;
+  /* Só vale correção que seja número finito e não negativo: NaN, Infinity ou valor negativo
+   * (digitação inválida) caem no HE original em vez de contaminar o cálculo. */
+  return typeof cor === 'number' && Number.isFinite(cor) && cor >= 0 ? cor : it.he1min;
 }
 
 /* Recalcula status/padrão/excedente com base no HE efetivo (original ou corrigido) e na
@@ -95,6 +101,11 @@ export function reclassificar(
   toleranceMin: number,
 ): { status: ItemStatus; padraoStatus: PadraoStatus; excedenteMin: number } {
   if (it.padraoMin === null || it.padraoMin === undefined) {
+    return { status: it.status, padraoStatus: it.padraoStatus, excedenteMin: it.excedenteMin };
+  }
+  /* HE inválido: com NaN, `NaN > tolerância` é falso e o caso viraria 'dentro' em silêncio,
+   * sumindo das pendências. Mantém a classificação original em vez de esconder o caso. */
+  if (!Number.isFinite(heMin) || !Number.isFinite(toleranceMin)) {
     return { status: it.status, padraoStatus: it.padraoStatus, excedenteMin: it.excedenteMin };
   }
   const excedenteMin = heMin - it.padraoMin;

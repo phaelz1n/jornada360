@@ -24,6 +24,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   collection,
   getDocs,
   query,
@@ -81,6 +82,7 @@ async function carregarTenants(uid: string): Promise<TenantDoUsuario[]> {
       const tenantSnap = await getDoc(doc(firestoreDb, 'tenants', tenantId));
       if (!tenantSnap.exists()) continue;
       const tenantData = tenantSnap.data();
+      if (tenantData.status === 'excluida') continue;
 
       tenants.push({
         id: tenantId,
@@ -103,6 +105,7 @@ async function carregarTenants(uid: string): Promise<TenantDoUsuario[]> {
       if (!createdSnap.empty) {
         for (const tDoc of createdSnap.docs) {
           const tData = tDoc.data();
+          if (tData.status === 'excluida') continue;
           tenants.push({
             id: tDoc.id,
             nome: tData.nome ?? '',
@@ -212,7 +215,7 @@ export async function registrar(dados: {
   nomeEmpresa: string;
 }): Promise<{ usuario: UsuarioAutenticado; tenants: TenantDoUsuario[] }> {
   const { auth: firebaseAuth, db: firestoreDb } = assertAuth();
-  const { user } = await createUserWithEmailAndPassword(firebaseAuth, dados.email, dados.senha);
+  const { user } = await createUserWithEmailAndPassword(firebaseAuth, dados.email.trim().toLowerCase(), dados.senha);
 
   await updateProfile(user, { displayName: dados.nome.trim() });
 
@@ -236,7 +239,7 @@ export async function entrar(
   senha: string,
 ): Promise<{ usuario: UsuarioAutenticado; tenants: TenantDoUsuario[] }> {
   const { auth: firebaseAuth } = assertAuth();
-  const { user } = await signInWithEmailAndPassword(firebaseAuth, email, senha);
+  const { user } = await signInWithEmailAndPassword(firebaseAuth, email.trim().toLowerCase(), senha);
   const tenants = await carregarTenants(user.uid);
   return { usuario: mapUser(user), tenants };
 }
@@ -335,3 +338,92 @@ export async function redefinirSenha(codigo: string, novaSenha: string): Promise
 }
 
 export { carregarTenants };
+
+// ---- Convites ----------------------------------------------------------------
+//
+// Um convite é o documento /convites/{codigo}: tenantId, e-mail (minúsculo), papel, validade.
+// Quem aceita vira membro criando tenants/{tenantId}/memberships/{uid} — o ID é o UID, que é o que
+// as regras do Firestore e carregarTenants procuram — e o índice user_memberships/{uid}/tenants/{t}.
+
+interface ConviteLido {
+  tenantId: string;
+  email: string;
+  papel: PapelUsuario;
+  expiraEm: string;
+  aceitoEm: unknown;
+}
+
+async function lerConvite(codigo: string): Promise<ConviteLido> {
+  const { db: firestoreDb } = assertAuth();
+  const limpo = codigo.trim().toUpperCase();
+  if (!limpo || limpo.includes('/')) throw new Error('Código de convite inválido.');
+  let snap;
+  try {
+    snap = await getDoc(doc(firestoreDb, 'convites', limpo));
+  } catch {
+    throw new Error('Não foi possível validar o convite. Tente novamente.');
+  }
+  if (!snap.exists()) throw new Error('Convite não encontrado. Confira o código.');
+  const c = snap.data() as ConviteLido;
+  if (c.aceitoEm) throw new Error('Este convite já foi utilizado.');
+  if (c.expiraEm && new Date(c.expiraEm).getTime() < Date.now()) throw new Error('Este convite expirou. Peça um novo.');
+  return c;
+}
+
+async function vincularPorConvite(user: User, codigo: string, convite: ConviteLido): Promise<void> {
+  const { db: firestoreDb } = assertAuth();
+  const limpo = codigo.trim().toUpperCase();
+  if ((user.email ?? '').toLowerCase() !== convite.email.toLowerCase()) {
+    throw new Error('Este convite foi emitido para outro e-mail. Entre com a conta convidada.');
+  }
+  await setDoc(doc(firestoreDb, 'tenants', convite.tenantId, 'memberships', user.uid), {
+    papel: convite.papel,
+    email: convite.email,
+    conviteCodigo: limpo,
+    criadoEm: serverTimestamp(),
+  });
+  await setDoc(doc(firestoreDb, 'user_memberships', user.uid, 'tenants', convite.tenantId), {
+    tenantId: convite.tenantId,
+    papel: convite.papel,
+    criadoEm: serverTimestamp(),
+  });
+  await updateDoc(doc(firestoreDb, 'convites', limpo), { aceitoEm: serverTimestamp(), aceitoPor: user.uid });
+}
+
+/** Já logado: usa o código para entrar numa empresa. */
+export async function resgatarConviteFirestore(codigo: string): Promise<TenantDoUsuario[]> {
+  const { auth: firebaseAuth } = assertAuth();
+  const user = firebaseAuth.currentUser;
+  if (!user) throw new Error('Entre na sua conta para usar o convite.');
+  const convite = await lerConvite(codigo);
+  await vincularPorConvite(user, codigo, convite);
+  return carregarTenants(user.uid);
+}
+
+/** Sem conta ainda: cria a conta com o e-mail do convite e entra na empresa. */
+export async function aceitarConviteFirestore(dados: {
+  codigo: string;
+  nome: string;
+  senha: string;
+}): Promise<{ usuario: UsuarioAutenticado; tenants: TenantDoUsuario[] }> {
+  const { auth: firebaseAuth, db: firestoreDb } = assertAuth();
+  const convite = await lerConvite(dados.codigo);
+  let user: User;
+  try {
+    ({ user } = await createUserWithEmailAndPassword(firebaseAuth, convite.email, dados.senha));
+  } catch (err) {
+    if ((err as { code?: string }).code === 'auth/email-already-in-use') {
+      throw new Error('Já existe uma conta com o e-mail deste convite. Entre nela e use o código em "Entrar numa empresa".');
+    }
+    throw err;
+  }
+  await updateProfile(user, { displayName: dados.nome.trim() });
+  await setDoc(doc(firestoreDb, 'users', user.uid), {
+    email: convite.email,
+    nome: dados.nome.trim(),
+    criadoEm: serverTimestamp(),
+    ativo: true,
+  });
+  await vincularPorConvite(user, dados.codigo, convite);
+  return { usuario: mapUser(user), tenants: await carregarTenants(user.uid) };
+}

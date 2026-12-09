@@ -154,6 +154,14 @@ export const conjuntoLocal: ConjuntoRepositorios = {
     return { email, codigo: 'DEMO-CONVITE' };
   },
 
+  async enviarFeedback(): Promise<void> {
+    // A demonstração não tem equipe para receber relatos
+  },
+
+  async excluirEmpresa(): Promise<void> {
+    // A demonstração não é excluída
+  },
+
   async adicionarMembro(): Promise<void> {
     // Modo local não usa gestão de contas
   },

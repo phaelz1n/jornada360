@@ -28,6 +28,8 @@ import {
   query,
   orderBy,
   limit,
+  where,
+  runTransaction,
   Timestamp,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase/config';
@@ -89,9 +91,19 @@ function auditRef(tenantId: string) {
   return collection(firestoreDb, 'tenants', tenantId, 'audit_log');
 }
 
-function invitesRef(tenantId: string) {
+/* Convites vivem numa coleção global, com o código como ID do documento: quem recebe o convite
+ * ainda não tem conta nem sabe o tenantId, só o código. As regras permitem ler UM convite pelo ID
+ * e listar só ao administrador da empresa emitente (firestore.rules). */
+function convitesRef() {
   const { db: firestoreDb } = assertFirestore();
-  return collection(firestoreDb, 'tenants', tenantId, 'invites');
+  return collection(firestoreDb, 'convites');
+}
+
+/** Código de convite: 16 caracteres aleatórios criptográficos (≈ 80 bits). */
+function gerarCodigoConvite(): string {
+  const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => alfabeto[b % alfabeto.length]).join('');
 }
 
 /** Converte Timestamps do Firestore para ISO string onde necessário. */
@@ -119,10 +131,15 @@ function invalidarCache(workspaceId: string) {
 async function patchConfig(workspaceId: string, updater: (raw: Record<string, any>) => Record<string, any>): Promise<void> {
   invalidarCache(workspaceId);
   const cRef = configRef(workspaceId);
-  const snap = await getDoc(cRef);
-  const data = snap.exists() ? snap.data() : {};
-  const updated = updater(data);
-  await setDoc(cRef, updated, { merge: true });
+  const { db: firestoreDb } = assertFirestore();
+  /* Transação: leitura e gravação são atômicas. Antes, duas edições simultâneas (duplo clique, duas
+   * abas, duas pessoas) liam o mesmo estado e a última gravação apagava a primeira. Se outro
+   * cliente gravar entre a leitura e a escrita, o Firestore repete a função automaticamente. */
+  await runTransaction(firestoreDb, async (tx) => {
+    const snap = await tx.get(cRef);
+    const data = snap.exists() ? snap.data() : {};
+    tx.set(cRef, updater(data), { merge: true });
+  });
   await updateDoc(tenantRef(workspaceId), { configVersao: serverTimestamp() }).catch(() => {
     // Se o doc de tenant não existir ainda, ignora
   });
@@ -379,7 +396,7 @@ export function criarConjuntoRemoto(): ConjuntoRepositorios {
     },
 
     async listarConvites(workspaceId: string): Promise<Convite[]> {
-      const snap = await getDocs(invitesRef(workspaceId));
+      const snap = await getDocs(query(convitesRef(), where('tenantId', '==', workspaceId)));
       return snap.docs.map((d) => {
         const raw = d.data();
         return {
@@ -393,27 +410,26 @@ export function criarConjuntoRemoto(): ConjuntoRepositorios {
     },
 
     async criarConvite(workspaceId: string, email: string, papel: UserRole): Promise<ConviteCriado> {
-      const codigo = Math.random().toString(36).substring(2, 10).toUpperCase();
+      const emailNormalizado = email.trim().toLowerCase();
+      const codigo = gerarCodigoConvite();
       const expiraEm = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      await addDoc(invitesRef(workspaceId), {
-        email,
+      await setDoc(doc(convitesRef(), codigo), {
+        tenantId: workspaceId,
+        email: emailNormalizado,
         papel,
-        codigo,
         expiraEm,
         criadoEm: serverTimestamp(),
+        criadoPor: assertFirestore().auth.currentUser?.uid ?? null,
         aceitoEm: null,
       });
-      return { email, codigo };
+      return { email: emailNormalizado, codigo };
     },
 
+    /* Vincular alguém pelo e-mail só é possível por convite: o vínculo precisa do uid da pessoa, e
+     * o uid só existe depois que ela entra. Antes isto gravava um vínculo com o e-mail como ID, que
+     * nenhum login jamais encontrava — a pessoa entrava e não via empresa nenhuma. */
     async adicionarMembro(workspaceId: string, email: string, papel: UserRole): Promise<void> {
-      const { db: firestoreDb } = assertFirestore();
-      const memberId = email.replace(/[^a-zA-Z0-9_-]/g, '_');
-      await setDoc(doc(firestoreDb, 'tenants', workspaceId, 'memberships', memberId), {
-        email,
-        papel,
-        adicionadoEm: serverTimestamp(),
-      });
+      await this.criarConvite(workspaceId, email, papel);
     },
 
     async alterarPapel(workspaceId: string, userId: string, papel: string): Promise<void> {
@@ -429,9 +445,8 @@ export function criarConjuntoRemoto(): ConjuntoRepositorios {
       await deleteDoc(doc(firestoreDb, 'tenants', workspaceId, 'memberships', userId));
     },
 
-    async revogarConvite(workspaceId: string, conviteId: string): Promise<void> {
-      const { db: firestoreDb } = assertFirestore();
-      await deleteDoc(doc(firestoreDb, 'tenants', workspaceId, 'invites', conviteId));
+    async revogarConvite(_workspaceId: string, conviteId: string): Promise<void> {
+      await deleteDoc(doc(convitesRef(), conviteId));
     },
 
     async salvarDia(
@@ -475,6 +490,37 @@ export function criarConjuntoRemoto(): ConjuntoRepositorios {
         patchPath[`caseState.${chaveColaborador}.${k}`] = v;
       }
       await updateDoc(dayRef(workspaceId, dateKey), patchPath);
+    },
+
+    async enviarFeedback(workspaceId: string, feedback: { categoria: string; mensagem: string; tela: string }): Promise<void> {
+      const { db: firestoreDb, auth: firebaseAuth } = assertFirestore();
+      const user = firebaseAuth.currentUser;
+      if (!user) throw new Error('Usuário não autenticado.');
+      await addDoc(collection(firestoreDb, 'tenants', workspaceId, 'feedback'), {
+        categoria: feedback.categoria,
+        mensagem: feedback.mensagem.slice(0, 4000),
+        tela: feedback.tela,
+        userId: user.uid,
+        email: user.email ?? '',
+        criadoEm: serverTimestamp(),
+      });
+    },
+
+    /* Exclusão LÓGICA. Apagar de verdade exigiria apagar também a trilha de auditoria, que as regras
+     * tornam append-only de propósito. A empresa some de todas as listas (carregarTenants ignora
+     * status 'excluida') e os dados ficam preservados para eventual recuperação pelo suporte. */
+    async excluirEmpresa(workspaceId: string): Promise<void> {
+      const { db: firestoreDb, auth: firebaseAuth } = assertFirestore();
+      invalidarCache(workspaceId);
+      await updateDoc(tenantRef(workspaceId), {
+        status: 'excluida',
+        excluidaEm: serverTimestamp(),
+        excluidaPor: firebaseAuth.currentUser?.uid ?? null,
+      });
+      const uid = firebaseAuth.currentUser?.uid;
+      if (uid) {
+        await deleteDoc(doc(firestoreDb, 'user_memberships', uid, 'tenants', workspaceId)).catch(() => {});
+      }
     },
 
     async limparDias(workspaceId: string): Promise<void> {

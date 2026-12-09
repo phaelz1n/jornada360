@@ -5,6 +5,7 @@
  * data-limite implícita. */
 import { estadoResolvido } from './pendenciaService';
 import type { Pendencia } from '../domain/Pendencia';
+import { dataLocalStr } from '../utils/dataLocal';
 
 export type EstadoSla =
   | 'sem_prazo'
@@ -24,7 +25,7 @@ export const ESTADO_SLA_LABEL: Record<EstadoSla, string> = {
 };
 
 function hojeStr(hoje: Date): string {
-  return hoje.toISOString().slice(0, 10);
+  return dataLocalStr(hoje);
 }
 
 /* `hoje` é parâmetro (default = agora) só pra permitir teste determinístico; a UI sempre chama sem
@@ -35,7 +36,9 @@ export function calcularEstadoSla(pendencia: Pendencia, alertaAntecedenciaDias: 
 
   if (estadoResolvido(pendencia.status)) {
     if (!pendencia.resolvidaEm) return 'sem_prazo';
-    const resolvidaData = pendencia.resolvidaEm.slice(0, 10);
+    /* resolvidaEm é um instante ISO (UTC); o prazo é uma data local. Compara-se no mesmo fuso. */
+    const resolvidaEm = new Date(pendencia.resolvidaEm);
+    const resolvidaData = Number.isNaN(resolvidaEm.getTime()) ? pendencia.resolvidaEm.slice(0, 10) : dataLocalStr(resolvidaEm);
     return resolvidaData <= pendencia.prazo ? 'resolvida_dentro_prazo' : 'resolvida_fora_prazo';
   }
 
