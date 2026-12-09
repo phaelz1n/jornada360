@@ -44,7 +44,7 @@ function esperarSistemaAberto() {
  * este caminho estável. */
 async function abrirAbaDeConfiguracoes(nome: string) {
   await userEvent.click(screen.getByRole('link', { name: 'Configurações' }));
-  const aba = await screen.findByRole('button', { name: nome }, { timeout: 3000 });
+  const aba = await screen.findByRole('tab', { name: nome }, { timeout: 3000 });
   await userEvent.click(aba);
 }
 
