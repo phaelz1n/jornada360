@@ -1,7 +1,7 @@
 /* Componentes de apresentação de indicador. Nenhuma regra de negócio vive aqui — o cálculo e a
  * explicação vêm prontos do analyticsService/scoreService. Este arquivo só decide como um número
  * (e o "porquê" dele) aparecem na tela, de forma igual em todas as telas que mostram indicador. */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { HelpCircle, AlertTriangle, Info, Database } from 'lucide-react';
 import type { IndicadorExplicado } from '../../services/analyticsService';
@@ -18,6 +18,7 @@ export function formatarValorIndicador(valor: number | null, formato: IndicadorE
  * o texto é longo (duas frases) e precisa ser legível também no celular, onde não há hover. */
 export function ExplicacaoIndicador({ comoFoiCalculado, porqueAparece }: { comoFoiCalculado: string; porqueAparece: string }) {
   const [aberto, setAberto] = useState(false);
+  const painelId = useId();
   return (
     <>
       <button
@@ -25,16 +26,18 @@ export function ExplicacaoIndicador({ comoFoiCalculado, porqueAparece }: { comoF
         className="btn-icon-inline"
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
+        aria-controls={aberto ? painelId : undefined}
+        aria-label="Como este número é calculado?"
         title="Como este número é calculado?"
       >
-        <HelpCircle size={13} />
+        <HelpCircle size={13} aria-hidden />
       </button>
       {aberto && (
-        <div className="indicador-explicacao">
+        <div className="indicador-explicacao" id={painelId}>
           <div>
             <strong>Como é calculado:</strong> {comoFoiCalculado}
           </div>
-          <div style={{ marginTop: 6 }}>
+          <div className="indicador-explicacao__linha">
             <strong>Por que aparece:</strong> {porqueAparece}
           </div>
         </div>
@@ -71,10 +74,10 @@ export function EstadoVazio({
 }) {
   return (
     <div className="empty-state">
-      <Info size={22} />
-      <div style={{ fontWeight: 600, marginTop: 8 }}>{titulo}</div>
-      <div style={{ marginTop: 4, maxWidth: 460 }}>{descricao}</div>
-      {acao && <div style={{ marginTop: 12 }}>{acao}</div>}
+      <Info size={22} aria-hidden />
+      <div className="empty-state__titulo">{titulo}</div>
+      <div className="empty-state__texto">{descricao}</div>
+      {acao && <div className="empty-state__acao">{acao}</div>}
     </div>
   );
 }
@@ -84,7 +87,7 @@ export function EstadoVazio({
 export function AvisoConfiguracao({ children }: { children: ReactNode }) {
   return (
     <div className="aviso-config">
-      <AlertTriangle size={14} />
+      <AlertTriangle size={14} aria-hidden />
       <span>{children}</span>
     </div>
   );
@@ -106,9 +109,9 @@ export function AmbienteSemDados({
 }) {
   return (
     <div className="empty-state">
-      <Database size={24} />
-      <div style={{ fontWeight: 600, marginTop: 10 }}>{titulo}</div>
-      <div style={{ marginTop: 5, maxWidth: 470 }}>{descricao}</div>
+      <Database size={24} aria-hidden />
+      <div className="empty-state__titulo">{titulo}</div>
+      <div className="empty-state__texto">{descricao}</div>
       <div className="empty-acoes">
         <Link className="btn btn-primary" to="/motor-he">
           Processar o primeiro dia

@@ -77,7 +77,7 @@ export function BotaoFeedback() {
 
       {aberto && (
         <div className="modal-overlay" onClick={fechar}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
+          <div className="modal modal--estreito" role="dialog" aria-modal="true" aria-label="Relatar para a equipe do Jornada360" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }}>
             <div className="modal-header">
               <div style={{ fontWeight: 700, fontSize: 15.5 }}>Relatar para a equipe do Jornada360</div>
               <button className="btn btn-sm" onClick={fechar} aria-label="Fechar"><X size={14} /></button>

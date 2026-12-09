@@ -26,6 +26,7 @@
     "test:regras": "firebase emulators:exec --only firestore --project demo-jornada360 \"vitest run --config vitest.regras.config.ts\""
   },
   "dependencies": {
+    "@fontsource-variable/public-sans": "^5.3.1",
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "firebase": "^11.10.0",

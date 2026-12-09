@@ -1,0 +1,236 @@
+/* Tokens de design do Jornada360.
+ *
+ * Identidade: o azul marinho da frota da Trans Pinho. Marinho para estrutura e ação principal,
+ * azul médio para o que está ativo ou é link, âmbar (o das placas de destino) só para atenção.
+ * Tema claro é o padrão; o escuro é opcional e liga com <html data-theme="dark">.
+ *
+ * Os nomes antigos (--bg, --surface, --brand-*, --red, ...) continuam existindo no fim deste
+ * arquivo como alias, para que nenhuma tela ainda não migrada quebre. Código novo usa os nomes
+ * semânticos (--color-*). */
+@import '@fontsource-variable/public-sans';
+
+:root {
+  /* ---------- cor: marca ---------- */
+  --navy-900: #0a2540;
+  --navy-800: #103557; /* marinho da marca */
+  --navy-700: #1a4672;
+  --blue-600: #2a6cb0; /* azul médio: ativo, link, foco */
+  --blue-700: #215a95;
+  --blue-100: #e8eff7;
+
+  /* ---------- cor: neutros e superfícies (claro) ---------- */
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f7f9fc;
+  --color-border: #dce3ec;
+  --color-border-strong: #c3cddb;
+  --color-text: #14233a;
+  --color-text-muted: #4d5f78;
+  --color-text-faint: #6a7a90;
+
+  --color-primary: var(--navy-800);
+  --color-primary-hover: var(--navy-700);
+  --color-on-primary: #ffffff;
+  --color-accent: var(--blue-600);
+  --color-accent-soft: var(--blue-100);
+  --color-accent-ink: var(--blue-700);
+  --color-focus: var(--blue-600);
+
+  /* ---------- cor: status (fixos nos dois temas; "-ink" é a versão legível como texto) ---------- */
+  --color-ok: #1f8a5b;
+  --color-ok-ink: #176b47;
+  --color-ok-soft: rgba(31, 138, 91, 0.12);
+  --color-danger: #c8402f;
+  --color-danger-ink: #a8321f;
+  --color-danger-soft: rgba(200, 64, 47, 0.1);
+  --color-warn: #e8a317;
+  --color-warn-ink: #8a5a00;
+  --color-warn-soft: rgba(232, 163, 23, 0.16);
+  --color-info-soft: rgba(42, 108, 176, 0.12);
+  --color-neutral-soft: rgba(77, 95, 120, 0.12);
+  --color-violet: #6b4fc8;
+  --color-violet-soft: rgba(107, 79, 200, 0.12);
+
+  /* ---------- cor: barra lateral (marinho nos dois temas) ---------- */
+  --sidebar-bg: var(--navy-800);
+  --sidebar-bg-deep: var(--navy-900);
+  --sidebar-text: #d4e0ee;
+  --sidebar-text-muted: #9db3cc;
+  --sidebar-hover: rgba(255, 255, 255, 0.07);
+  --sidebar-active-bg: var(--blue-600);
+  --sidebar-line: rgba(255, 255, 255, 0.1);
+
+  --topbar-bg: rgba(255, 255, 255, 0.9);
+  --overlay: rgba(10, 37, 64, 0.55);
+
+  /* ---------- cor: gráficos (ver src/ui/chartTheme.ts) ---------- */
+  --chart-1: var(--blue-600);
+  --chart-2: #e8a317;
+  --chart-3: #1f8a5b;
+  --chart-4: #c8402f;
+  --chart-grid: #e3e9f1;
+  --chart-tick: #4d5f78;
+
+  /* ---------- tipografia ---------- */
+  --font-sans: 'Public Sans Variable', 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13 */
+  --text-md: 0.9375rem; /* 15 */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.375rem; /* 22 */
+  --text-2xl: 1.75rem; /* 28 */
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---------- espaçamento (base 4px) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* ---------- raio ---------- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  /* ---------- sombra ---------- */
+  --shadow-sm: 0 1px 2px rgba(16, 53, 87, 0.08);
+  --shadow-md: 0 12px 32px rgba(10, 37, 64, 0.22);
+
+  /* ---------- camadas ---------- */
+  --z-topbar: 10;
+  --z-sidebar: 20;
+  --z-bottomnav: 30;
+  --z-overlay: 50;
+  --z-toast: 60;
+
+  /* ---------- movimento ---------- */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* ---------- layout ---------- */
+  --sidebar-w: 256px;
+  --bottomnav-h: 60px;
+  color-scheme: light;
+}
+
+/* ---------- tema escuro (opcional) ---------- */
+:root[data-theme='dark'] {
+  --color-bg: #0b1622;
+  --color-surface: #112236;
+  --color-surface-muted: #162a40;
+  --color-border: #24394f;
+  --color-border-strong: #33506b;
+  --color-text: #e6eef7;
+  --color-text-muted: #a3b5c9;
+  --color-text-faint: #7f93a9;
+
+  --color-primary: #2a6cb0;
+  --color-primary-hover: #3a7cc2;
+  --color-accent: #5b9ae0;
+  --color-accent-soft: rgba(91, 154, 224, 0.16);
+  --color-accent-ink: #8fbbf0;
+  --color-focus: #8fbbf0;
+
+  --color-ok: #3fb584;
+  --color-ok-ink: #5fd0a0;
+  --color-ok-soft: rgba(63, 181, 132, 0.16);
+  --color-danger: #ef7566;
+  --color-danger-ink: #ff9a8c;
+  --color-danger-soft: rgba(239, 117, 102, 0.16);
+  --color-warn: #f0b640;
+  --color-warn-ink: #f5c864;
+  --color-warn-soft: rgba(240, 182, 64, 0.16);
+  --color-info-soft: rgba(91, 154, 224, 0.16);
+  --color-neutral-soft: rgba(163, 181, 201, 0.14);
+  --color-violet: #a98cf0;
+  --color-violet-soft: rgba(169, 140, 240, 0.18);
+
+  --sidebar-bg: #0c1c2e;
+  --sidebar-bg-deep: #081521;
+  --topbar-bg: rgba(11, 22, 34, 0.9);
+  --overlay: rgba(2, 8, 14, 0.7);
+
+  --chart-1: #5b9ae0;
+  --chart-2: #f0b640;
+  --chart-3: #3fb584;
+  --chart-4: #ef7566;
+  --chart-grid: #24394f;
+  --chart-tick: #a3b5c9;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+/* ---------- alias dos nomes antigos (não usar em código novo) ---------- */
+:root {
+  --bg: var(--color-bg);
+  --surface: var(--color-surface);
+  --surface-muted: var(--color-surface-muted);
+  --border: var(--color-border);
+  --text: var(--color-text);
+  --text-muted: var(--color-text-muted);
+  --text-faint: var(--color-text-faint);
+
+  --brand-900: var(--sidebar-bg-deep);
+  --brand-800: var(--sidebar-bg);
+  --brand-700: var(--navy-700);
+  --brand-600: var(--color-primary-hover);
+  --brand-500: var(--color-primary);
+  --brand-400: var(--color-focus);
+  --brand-100: var(--color-accent-soft);
+  --accent: var(--color-accent);
+
+  --red: var(--color-danger-ink);
+  --red-bg: var(--color-danger-soft);
+  --orange: var(--color-warn-ink);
+  --orange-bg: var(--color-warn-soft);
+  --yellow: var(--color-warn-ink);
+  --yellow-bg: var(--color-warn-soft);
+  --green: var(--color-ok-ink);
+  --green-bg: var(--color-ok-soft);
+  --blue: var(--color-accent-ink);
+  --blue-bg: var(--color-info-soft);
+  --gray: var(--color-text-muted);
+  --gray-bg: var(--color-neutral-soft);
+  --purple: var(--color-violet);
+  --purple-bg: var(--color-violet-soft);
+}
+
+/* ---------- base ---------- */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Motion só em resposta a ações; quem pede menos movimento não vê nenhum. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -34,7 +34,7 @@
   flex-shrink: 0;
   border-radius: 12px;
   background: var(--brand-500);
-  color: #06120d;
+  color: var(--color-on-primary);
   font-weight: 800;
   font-size: 22px;
   display: flex;
@@ -673,7 +673,7 @@
 .onboarding-lista li.concluido .onboarding-marca {
   background: var(--brand-500);
   border-color: var(--brand-500);
-  color: #06120d;
+  color: var(--color-on-primary);
 }
 .onboarding-item-texto {
   flex: 1;
@@ -713,7 +713,7 @@
 
 /* Link do portfólio no rodapé da barra lateral. */
 .sidebar-foot-link {
-  color: rgba(234, 243, 238, 0.75);
+  color: var(--sidebar-text);
   text-decoration: none;
   font-weight: 600;
 }
