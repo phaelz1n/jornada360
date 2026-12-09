@@ -29,16 +29,10 @@ import { sincronizarPendencias } from '../services/pendenciaService';
 import { CardIndicador, ExplicacaoIndicador, AvisoConfiguracao, AmbienteSemDados } from '../components/ui/Indicadores';
 import { PainelOnboarding } from '../components/onboarding/PainelOnboarding';
 import { calcularProgresso } from '../services/onboardingService';
+import { chartTheme, chartTooltipStyle, chartTick } from '../ui/chartTheme';
 
-const CHART_GRID = '#26312a';
-const CHART_TICK = '#93a69b';
-const TOOLTIP_STYLE = {
-  borderRadius: 10,
-  border: '1px solid #26312a',
-  background: '#121915',
-  color: '#eaf1ec',
-  fontSize: 12.5,
-};
+/* Indicadores de qualidade que ficam em destaque; os demais descem para "Mais indicadores". */
+const KPIS_PRINCIPAIS = ['jornadas_sem_divergencia', 'he_total', 'excedente_total', 'alertas_jornada'];
 
 /* Acima deste número de dias processados a série diária vira ilegível — troca automaticamente para
  * a visão mensal. É uma escolha de apresentação (não de negócio): o usuário pode alternar na mão. */
@@ -143,34 +137,61 @@ export default function Dashboard() {
         </div>
       ) : (
         <>
-          {/* ------------------------------------------------ pontos de atenção */}
-          {pontosDeAtencao.length > 0 && (
-            <div className="card card-pad section-gap">
-              <div className="card-title">O que exige atenção agora</div>
-              <div className="atencao-lista">
+          {/* ------------------------------------------------ pontos de atenção (destaque) */}
+          <section className="atencao-hero section-gap" aria-labelledby="titulo-atencao">
+            <div className="atencao-hero__topo">
+              <h2 className="atencao-hero__titulo" id="titulo-atencao">
+                O que exige atenção agora
+              </h2>
+              {pontosDeAtencao.length > 0 && (
+                <span className="atencao-hero__contagem">{pontosDeAtencao.length}</span>
+              )}
+            </div>
+            {pontosDeAtencao.length === 0 ? (
+              <p className="atencao-hero__vazio">Nada pede ação neste momento. Os indicadores abaixo seguem sendo acompanhados.</p>
+            ) : (
+              <ul className="atencao-lista">
                 {pontosDeAtencao.map((p) => (
-                  <Link key={p.chave} to={p.destino} className={`atencao-item atencao-${p.severidade}`}>
-                    {p.severidade === 'alta' ? <AlertTriangle size={15} /> : <AlertCircle size={15} />}
-                    <div>
-                      <div className="atencao-titulo">{p.titulo}</div>
-                      <div className="atencao-detalhe">{p.detalhe}</div>
-                    </div>
-                    <ArrowRight size={14} className="atencao-seta" />
-                  </Link>
+                  <li key={p.chave}>
+                    <Link to={p.destino} className={`atencao-item atencao-${p.severidade}`}>
+                      {p.severidade === 'alta' ? <AlertTriangle size={16} aria-hidden /> : <AlertCircle size={16} aria-hidden />}
+                      <div>
+                        <div className="atencao-titulo">{p.titulo}</div>
+                        <div className="atencao-detalhe">{p.detalhe}</div>
+                      </div>
+                      <ArrowRight size={14} className="atencao-seta" aria-hidden />
+                    </Link>
+                  </li>
                 ))}
-              </div>
-            </div>
-          )}
+              </ul>
+            )}
+          </section>
 
-          {/* ------------------------------------------------ indicadores de qualidade */}
-          <div className="card card-pad section-gap">
-            <div className="card-title">Qualidade da operação</div>
-            <div className="kpi-grid">
-              {visaoGeral.indicadores.map((i) => (
-                <CardIndicador key={i.chave} indicador={i} />
-              ))}
+          {/* ------------------------------------------------ indicadores principais */}
+          <section className="section-gap" aria-labelledby="titulo-kpis">
+            <h2 className="secao-titulo" id="titulo-kpis">
+              Qualidade da operação
+            </h2>
+            <div className="kpi-grid kpi-grid--destaque">
+              {visaoGeral.indicadores
+                .filter((i) => KPIS_PRINCIPAIS.includes(i.chave))
+                .map((i) => (
+                  <CardIndicador key={i.chave} indicador={i} />
+                ))}
             </div>
-          </div>
+            {visaoGeral.indicadores.some((i) => !KPIS_PRINCIPAIS.includes(i.chave)) && (
+              <details className="mais-indicadores">
+                <summary>Mais indicadores de qualidade</summary>
+                <div className="kpi-grid">
+                  {visaoGeral.indicadores
+                    .filter((i) => !KPIS_PRINCIPAIS.includes(i.chave))
+                    .map((i) => (
+                      <CardIndicador key={i.chave} indicador={i} />
+                    ))}
+                </div>
+              </details>
+            )}
+          </section>
 
           {/* ------------------------------------------------ evolução temporal */}
           <div className="card card-pad section-gap">
@@ -182,11 +203,11 @@ export default function Dashboard() {
                   porqueAparece="Um número isolado não diz se a operação está melhorando ou piorando. A série mostra tendência — se o volume de hora extra e de divergências está subindo ou caindo."
                 />
               </span>
-              <span className="seg-control">
-                <button className={`seg-btn ${!usarMensal ? 'ativo' : ''}`} onClick={() => setGranularidade('dia')}>
+              <span className="seg-control" role="group" aria-label="Granularidade da série">
+                <button type="button" className={`seg-btn ${!usarMensal ? 'ativo' : ''}`} aria-pressed={!usarMensal} onClick={() => setGranularidade('dia')}>
                   Por dia
                 </button>
-                <button className={`seg-btn ${usarMensal ? 'ativo' : ''}`} onClick={() => setGranularidade('mes')}>
+                <button type="button" className={`seg-btn ${usarMensal ? 'ativo' : ''}`} aria-pressed={usarMensal} onClick={() => setGranularidade('mes')}>
                   Por mês
                 </button>
               </span>
@@ -200,27 +221,31 @@ export default function Dashboard() {
               <div className="grid-2">
                 <div>
                   <div className="chart-caption">Hora extra acumulada</div>
-                  <ResponsiveContainer width="100%" height={210}>
+                  <div className="chart-box" role="img" aria-label="Gráfico de linha da hora extra total por período">
+                  <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={serie} margin={{ top: 4, right: 12, left: -18, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} vertical={false} />
-                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: CHART_TICK }} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
-                      <YAxis tick={{ fontSize: 12, fill: CHART_TICK }} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => [minToStrSigned(Number(v)), 'HE1 total']} />
-                      <Line type="monotone" dataKey="heTotalMin" stroke="#3fc98f" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
+                      <XAxis dataKey="label" tick={chartTick} axisLine={{ stroke: chartTheme.grid }} minTickGap={16} tickLine={false} />
+                      <YAxis tick={chartTick} axisLine={false} tickLine={false} />
+                      <Tooltip contentStyle={chartTooltipStyle} formatter={(v) => [minToStrSigned(Number(v)), 'HE1 total']} />
+                      <Line type="monotone" dataKey="heTotalMin" stroke={chartTheme.serieHe} strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} />
                     </LineChart>
                   </ResponsiveContainer>
+                  </div>
                 </div>
                 <div>
                   <div className="chart-caption">Registros com divergência ou atenção</div>
-                  <ResponsiveContainer width="100%" height={210}>
+                  <div className="chart-box" role="img" aria-label="Gráfico de barras de registros com divergência ou atenção por período">
+                  <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={serie} margin={{ top: 4, right: 12, left: -18, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} vertical={false} />
-                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: CHART_TICK }} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: CHART_TICK }} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(v) => [String(v), 'Ocorrências']} />
-                      <Bar dataKey="divergencias" fill="#f4a83f" radius={[4, 4, 0, 0]} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
+                      <XAxis dataKey="label" tick={chartTick} axisLine={{ stroke: chartTheme.grid }} minTickGap={16} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={chartTick} axisLine={false} tickLine={false} />
+                      <Tooltip contentStyle={chartTooltipStyle} formatter={(v) => [String(v), 'Ocorrências']} />
+                      <Bar dataKey="divergencias" fill={chartTheme.serieAlerta} radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
+                  </div>
                 </div>
               </div>
             )}
