@@ -7,12 +7,12 @@
 .dash-toolbar p { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--text-2); }
 .dash-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-3); }
-.segmented button { min-height: 38px; padding: 0 var(--s-4); border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
+.segmented button { min-height: var(--touch); padding: 0 var(--s-4); border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
 .theme-dark .segmented button[aria-pressed="true"] { background: var(--action); color: #fff; }
 .muted { margin: 0; font-size: var(--fs-sm); color: var(--text-3); }
 .chart-explanation { margin: var(--s-1) 0 var(--s-3); font-size: var(--fs-sm); line-height: 1.5; color: var(--text-2); }
-.chip { min-height: 36px; padding: 0 var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.chip { min-height: var(--touch); padding: 0 var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .chip:hover { border-color: var(--brand-500); }
 .chip.on { background: var(--active-bg); border-color: var(--brand-500); color: var(--active-fg); font-weight: 700; }
 

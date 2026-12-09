@@ -24,7 +24,7 @@ a { color: var(--link); }
 .btn-danger:hover:not(:disabled) { background: var(--danger-bg); }
 .btn:disabled, .primary-button:disabled, .secondary-button:disabled, .link-button:disabled { opacity: .55; cursor: not-allowed; }
 .primary-button:disabled { cursor: progress; }
-.btn-sm { min-height: 36px; padding: 0 var(--s-3); }
+.btn-sm { padding: 0 var(--s-3); }
 
 /* Campos */
 input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { min-height: var(--touch); border: 1px solid var(--line-strong); border-radius: var(--r-md); padding: 0 var(--s-3); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-md); }
