@@ -26,7 +26,7 @@
   --color-border-strong: #c3cddb;
   --color-text: #14233a;
   --color-text-muted: #4d5f78;
-  --color-text-faint: #6a7a90;
+  --color-text-faint: #5a6a82; /* 5,1:1 sobre o fundo (AA) */
 
   --color-primary: var(--navy-800);
   --color-primary-hover: var(--navy-700);

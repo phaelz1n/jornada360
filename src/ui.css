@@ -288,3 +288,18 @@
   .config-abas__celular { display: block; }
   .config-abas__lista { display: none; }
 }
+
+/* ---------- fase 8: tema e alvos de toque ---------- */
+.seletor-tema { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
+.seletor-tema .select { min-width: 120px; }
+.conta-sheet .seletor-tema { width: 100%; }
+.conta-sheet .seletor-tema .select { flex: 1; }
+/* Alvo de toque mínimo de 44px no celular (WCAG 2.5.5 / diretrizes de plataforma). */
+@media (max-width: 640px) {
+  .btn, .btn-sm, .select, .input, .filter-pill button, .config-aba, .btn-link, .btn-voltar, .pagination .btn {
+    min-height: 44px;
+  }
+  .btn-sm { padding-top: 10px; padding-bottom: 10px; }
+  .check-rotulo, .filtros__campo { min-height: 44px; }
+  input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; }
+}

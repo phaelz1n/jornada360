@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useMediaQuery, MEDIA_CELULAR } from '../../hooks/useMediaQuery';
 import { tituloDaRota } from './navigation';
 import { ContaMobile } from './ContaMobile';
+import { SeletorTema } from './SeletorTema';
 
 export function Topbar() {
   const location = useLocation();
@@ -60,6 +61,8 @@ export function Topbar() {
             {usuario.nome}
           </span>
         )}
+
+        <SeletorTema />
 
         {/* Volta ao portão de entrada. Não apaga nada — só desfaz a escolha de empresa. */}
         <button className="btn btn-sm" onClick={sairDoWorkspace} title="Trocar de empresa" aria-label="Trocar de empresa">
