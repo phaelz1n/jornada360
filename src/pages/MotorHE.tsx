@@ -145,7 +145,7 @@ export default function MotorHE() {
         key={querystring}
         src={`/motor-he/index.html?${querystring}`}
         title="Assistente de HE diário"
-        style={{ flex: 1, width: '100%', border: 'none', display: 'block' }}
+        className="motor-frame"
       />
     </>
   );

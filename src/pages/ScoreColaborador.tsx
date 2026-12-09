@@ -2,12 +2,13 @@
  * scoreService e mostra, para cada colaborador, a nota geral e cada dimensão com a explicação de
  * como foi calculada. Dimensão não avaliada aparece como "não avaliada", nunca como zero. */
 import { useMemo, useState } from 'react';
-import { Search, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useHEEngineData } from '../engine/useHEEngineData';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { calcularScores, type ScoreColaborador as Score } from '../services/scoreService';
 import { Modal } from '../components/ui/Modal';
 import { AmbienteSemDados, ExplicacaoIndicador } from '../components/ui/Indicadores';
+import { CampoBusca } from '../components/ui/CampoBusca';
 import { initials } from '../utils/text';
 
 function corDoScore(pct: number) {
@@ -46,7 +47,7 @@ export default function ScoreColaborador() {
           <p className="page-subtitle">Média das dimensões avaliadas — clique em um colaborador para ver a composição</p>
         </div>
         <button className="btn" onClick={refresh}>
-          <RefreshCw size={14} />
+          <RefreshCw size={14} aria-hidden />
           Atualizar
         </button>
       </div>
@@ -83,75 +84,66 @@ export default function ScoreColaborador() {
 
           <div className="card card-pad">
             <div className="toolbar">
-              <div style={{ position: 'relative' }}>
-                <Search size={14} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--text-faint)' }} />
-                <input
-                  className="input"
-                  style={{ paddingLeft: 30, width: 240 }}
-                  placeholder="Buscar colaborador…"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                />
-              </div>
+              <CampoBusca valor={busca} aoMudar={setBusca} />
               <div className="spacer" />
-              <span className="text-faint" style={{ fontSize: 12.5 }}>
+              <span className="text-faint texto-sm">
                 Ordenado do menor para o maior score
               </span>
             </div>
 
             {filtrados.length === 0 ? (
-              <div className="empty-state" style={{ padding: '18px 12px' }}>
+              <div className="empty-state vazio-compacto" role="status">
                 Nenhum colaborador encontrado para “{busca}”.
               </div>
             ) : (
               <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table data-table--cartoes">
                   <thead>
                     <tr>
                       <th>Colaborador</th>
                       <th>Setor</th>
-                      <th style={{ minWidth: 180 }}>Score geral</th>
+                      <th>Score geral</th>
                       <th>Dias analisados</th>
                       <th>Reincidência</th>
-                      <th />
+                      <th><span className="sr-only">Ação</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     {filtrados.map((m) => (
                       <tr key={m.key}>
-                        <td>
+                        <td data-label="Colaborador">
                           <div className="name-cell">
                             <span className="avatar">{initials(m.motorista)}</span>
                             <span className="cell-strong">{m.motorista}</span>
                           </div>
                         </td>
-                        <td className="cell-muted">{m.setorMaisComum}</td>
-                        <td>
+                        <td className="cell-muted" data-label="Setor">{m.setorMaisComum}</td>
+                        <td data-label="Score geral">
                           {m.scoreGeral === null ? (
                             <span className="text-faint">Não avaliado</span>
                           ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <div className="progress-track" style={{ flex: 1 }}>
+                            <div className="score-linha">
+                              <div className="progress-track">
                                 <div
                                   className="progress-fill"
                                   style={{ width: `${m.scoreGeral}%`, background: corDoScore(m.scoreGeral) }}
                                 />
                               </div>
-                              <span className="cell-strong mono" style={{ width: 36, textAlign: 'right' }}>
+                              <span className="cell-strong mono num-direita">
                                 {m.scoreGeral}%
                               </span>
                             </div>
                           )}
                         </td>
-                        <td>{m.diasAnalisados}</td>
-                        <td>
+                        <td data-label="Dias analisados">{m.diasAnalisados}</td>
+                        <td data-label="Reincidência">
                           {m.reincidenteCritico ? (
                             <span className="badge badge-red">Acima do limite</span>
                           ) : (
                             <span className="badge badge-green">Dentro do limite</span>
                           )}
                         </td>
-                        <td>
+                        <td data-label="" data-acao>
                           <button className="btn btn-sm" onClick={() => setDetalhe(m)}>
                             Ver composição
                           </button>
@@ -173,16 +165,16 @@ export default function ScoreColaborador() {
           onClose={() => setDetalhe(null)}
         >
           <div className="field-label">Score geral</div>
-          <div style={{ fontSize: 30, fontWeight: 800, color: detalhe.scoreGeral === null ? 'var(--text-faint)' : corDoScore(detalhe.scoreGeral) }}>
+          <div className="score-grande" style={{ color: detalhe.scoreGeral === null ? 'var(--color-text-faint)' : corDoScore(detalhe.scoreGeral) }}>
             {detalhe.scoreGeral === null ? 'Não avaliado' : `${detalhe.scoreGeral}%`}
           </div>
-          <p className="text-muted" style={{ fontSize: 12.5, lineHeight: 1.5, marginTop: 6 }}>
+          <p className="text-muted texto-corpo mt-2">
             Média simples das dimensões avaliadas abaixo. Todas as dimensões têm o mesmo peso — enquanto a empresa não definir
             pesos diferentes, tratar uma como mais importante que outra seria um julgamento que o sistema não tem base para fazer.
             Dimensões sem base de cálculo ficam de fora da média em vez de contar como zero.
           </p>
 
-          <div className="field-label" style={{ marginTop: 18 }}>
+          <div className="field-label campo-colunar">
             Dimensões
           </div>
           <div className="dimensao-lista">
@@ -195,21 +187,21 @@ export default function ScoreColaborador() {
                   </span>
                 </div>
                 {d.valor !== null && (
-                  <div className="progress-track" style={{ marginTop: 6 }}>
+                  <div className="progress-track mt-2">
                     <div className="progress-fill" style={{ width: `${d.valor}%`, background: corDoScore(d.valor) }} />
                   </div>
                 )}
-                <div className="text-faint" style={{ fontSize: 11.5, marginTop: 5 }}>
+                <div className="text-faint texto-xs mt-1">
                   {d.base}
                 </div>
-                <div className="text-muted" style={{ fontSize: 12, marginTop: 5, lineHeight: 1.5 }}>
+                <div className="text-muted texto-xs mt-1">
                   {d.comoFoiCalculado}
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="aviso-config" style={{ marginTop: 16, marginBottom: 0 }}>
+          <div className="aviso-config score-aviso">
             <span>
               Pontualidade e magnitude da hora extra ainda não entram no score: o motor não expõe atraso em minutos de forma
               estruturada, e não há limiar configurado que diga quantos minutos de excedente são demais. Os dois ficam de fora

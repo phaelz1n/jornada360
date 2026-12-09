@@ -19,6 +19,7 @@ import {
   type ContextoRelatorio,
 } from '../services/reportService';
 import { AmbienteSemDados } from '../components/ui/Indicadores';
+import { FiltrosRecolhiveis } from '../components/ui/FiltrosRecolhiveis';
 
 type Agrupamento = 'mes' | 'ciclo' | 'tudo';
 
@@ -130,10 +131,10 @@ export default function Relatorios() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Relatórios</h1>
-          <p className="page-subtitle">Escolha o período e o relatório — o mesmo dado das telas, pronto para exportar</p>
+          <p className="page-subtitle">Escolha o período e o relatório; o arquivo exportado traz o mesmo dado que você vê nas telas</p>
         </div>
         <button className="btn" onClick={refresh}>
-          <RefreshCw size={14} />
+          <RefreshCw size={14} aria-hidden />
           Atualizar
         </button>
       </div>
@@ -147,10 +148,12 @@ export default function Relatorios() {
           {/* ---------------------------------------- período */}
           <div className="card card-pad section-gap">
             <div className="card-title">Período</div>
-            <div className="toolbar" style={{ flexWrap: 'wrap' }}>
-              <div className="filter-pill">
+            <div className="toolbar">
+              <FiltrosRecolhiveis rotulo="Escolher período">
+              <div className="filter-pill" role="group" aria-label="Agrupar período">
                 <button
                   className={agrupamento === 'mes' ? 'active' : ''}
+                  aria-pressed={agrupamento === 'mes'}
                   onClick={() => {
                     setAgrupamento('mes');
                     setPeriodoSelecionado(null);
@@ -160,6 +163,7 @@ export default function Relatorios() {
                 </button>
                 <button
                   className={agrupamento === 'ciclo' ? 'active' : ''}
+                  aria-pressed={agrupamento === 'ciclo'}
                   onClick={() => {
                     setAgrupamento('ciclo');
                     setPeriodoSelecionado(null);
@@ -167,13 +171,13 @@ export default function Relatorios() {
                 >
                   Por ciclo (28–27)
                 </button>
-                <button className={agrupamento === 'tudo' ? 'active' : ''} onClick={() => setAgrupamento('tudo')}>
+                <button className={agrupamento === 'tudo' ? 'active' : ''} aria-pressed={agrupamento === 'tudo'} onClick={() => setAgrupamento('tudo')}>
                   Todo o período
                 </button>
               </div>
 
               {agrupamento !== 'tudo' && (
-                <select className="select" value={chaveAtual ?? ''} onChange={(e) => setPeriodoSelecionado(e.target.value)}>
+                <select className="select" aria-label="Período" value={chaveAtual ?? ''} onChange={(e) => setPeriodoSelecionado(e.target.value)}>
                   {periodos.map(([k]) => (
                     <option key={k} value={k}>
                       {agrupamento === 'mes' ? mesLabel(k) : cicloLabel(k)}
@@ -181,14 +185,15 @@ export default function Relatorios() {
                   ))}
                 </select>
               )}
+              </FiltrosRecolhiveis>
 
               <div className="spacer" />
-              <span className="text-faint" style={{ fontSize: 12.5 }}>
+              <span className="text-faint texto-sm">
                 {descricaoFiltro}
               </span>
             </div>
 
-            <div className="kpi-grid" style={{ marginTop: 14 }}>
+            <div className="kpi-grid mt-3">
               <div className="kpi-card">
                 <div className="kpi-label">HE1 no período</div>
                 <div className="kpi-value">{minToStrSigned(totalHE)}</div>
@@ -212,8 +217,8 @@ export default function Relatorios() {
             <div className="card-title">Relatório</div>
             <div className="relatorio-grid">
               {RELATORIOS.map((r) => (
-                <button key={r.tipo} className={`relatorio-opcao ${tipo === r.tipo ? 'ativo' : ''}`} onClick={() => setTipo(r.tipo)}>
-                  <FileText size={15} />
+                <button key={r.tipo} className={`relatorio-opcao ${tipo === r.tipo ? 'ativo' : ''}`} aria-pressed={tipo === r.tipo} onClick={() => setTipo(r.tipo)}>
+                  <FileText size={15} aria-hidden />
                   <div>
                     <div className="relatorio-titulo">{r.titulo}</div>
                     <div className="relatorio-descricao">{r.descricao}</div>
@@ -228,21 +233,21 @@ export default function Relatorios() {
             <div className="card-title">
               <span>{tabela.titulo}</span>
               <button className="btn btn-primary btn-sm" onClick={exportar} disabled={tabela.linhas.length === 0}>
-                <Download size={13} />
+                <Download size={13} aria-hidden />
                 Exportar CSV
               </button>
             </div>
-            <div className="text-muted" style={{ fontSize: 12.5, marginBottom: 12 }}>
+            <div className="text-muted texto-sm legenda-relatorio">
               {tabela.escopo} · {tabela.linhas.length} linha(s)
             </div>
 
             {tabela.linhas.length === 0 ? (
-              <div className="empty-state" style={{ padding: '20px 12px' }}>
+              <div className="empty-state vazio-compacto" role="status">
                 Não há dados para este relatório no período selecionado.
               </div>
             ) : (
               <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table data-table--cartoes">
                   <thead>
                     <tr>
                       {tabela.colunas.map((c) => (
@@ -254,7 +259,7 @@ export default function Relatorios() {
                     {tabela.linhas.slice(0, 100).map((linha, i) => (
                       <tr key={i}>
                         {linha.map((celula, j) => (
-                          <td key={j} className={j === 0 ? 'cell-strong' : undefined}>
+                          <td key={j} data-label={tabela.colunas[j]} className={j === 0 ? 'cell-strong' : undefined}>
                             {String(celula)}
                           </td>
                         ))}
@@ -266,7 +271,7 @@ export default function Relatorios() {
             )}
 
             {tabela.linhas.length > 100 && (
-              <div className="text-faint" style={{ fontSize: 12, marginTop: 10 }}>
+              <div className="text-faint texto-xs mt-3">
                 Mostrando as primeiras 100 linhas. O arquivo exportado contém todas as {tabela.linhas.length}.
               </div>
             )}

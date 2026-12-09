@@ -21,10 +21,10 @@ export default function AnaliseSetor() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Análise por Setor</h1>
-          <p className="page-subtitle">Hora extra agrupada por setor responsável — clique numa linha para ver os casos</p>
+          <p className="page-subtitle">Hora extra agrupada por setor responsável — abra um setor para ver os casos que o compõem</p>
         </div>
         <button className="btn" onClick={refresh}>
-          <RefreshCw size={14} />
+          <RefreshCw size={14} aria-hidden />
           Atualizar
         </button>
       </div>
@@ -36,15 +36,15 @@ export default function AnaliseSetor() {
       ) : (
         <div className="card card-pad">
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table data-table--cartoes">
               <thead>
                 <tr>
-                  <th></th>
+                  <th><span className="sr-only">Abrir</span></th>
                   <th>Setor</th>
                   <th>HE1 total</th>
                   <th>Casos</th>
                   <th>Divergências</th>
-                  <th style={{ minWidth: 140 }}>% do total</th>
+                  <th>% do total</th>
                 </tr>
               </thead>
               <tbody>
@@ -53,32 +53,41 @@ export default function AnaliseSetor() {
                   const isOpen = aberto === s.setor;
                   return (
                     <Fragment key={s.setor}>
-                      <tr style={{ cursor: 'pointer' }} onClick={() => setAberto(isOpen ? null : s.setor)}>
-                        <td>{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</td>
-                        <td className="cell-strong">
+                      <tr className="linha-clicavel" onClick={() => setAberto(isOpen ? null : s.setor)}>
+                        <td data-label="">
+                          <button
+                            type="button"
+                            className="btn-expandir"
+                            aria-expanded={isOpen}
+                            aria-label={`${isOpen ? 'Recolher' : 'Ver casos de'} ${s.setor}`}
+                            onClick={(e) => { e.stopPropagation(); setAberto(isOpen ? null : s.setor); }}
+                          >
+                            {isOpen ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+                          </button>
+                        </td>
+                        <td className="cell-strong" data-label="Setor">
                           {s.setor}
                           {s.sintetico && (
                             <span
-                              className="text-faint"
-                              style={{ fontWeight: 400, marginLeft: 6, fontSize: 11.5 }}
+                              className="text-faint nota-setor"
                               title="Não é um setor da empresa: agrupa a parcela de hora extra que ficou dentro do padrão configurado."
                             >
                               (rotina normal)
                             </span>
                           )}
                         </td>
-                        <td className="mono">{minToStrSigned(s.heTotalMin)}</td>
-                        <td>{s.casos}</td>
-                        <td>
+                        <td className="mono" data-label="HE1 total">{minToStrSigned(s.heTotalMin)}</td>
+                        <td data-label="Casos">{s.casos}</td>
+                        <td data-label="Divergências">
                           {s.divergencias > 0 ? (
                             <span className="badge badge-orange">{s.divergencias}</span>
                           ) : (
                             <span className="text-faint">—</span>
                           )}
                         </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div className="progress-track" style={{ width: 100 }}>
+                        <td data-label="% do total">
+                          <div className="setor-linha">
+                            <div className="progress-track">
                               <div className="progress-fill" style={{ width: `${pct}%` }} />
                             </div>
                             <span className="mono">{pct}%</span>
@@ -86,11 +95,11 @@ export default function AnaliseSetor() {
                         </td>
                       </tr>
                       {isOpen && (
-                        <tr>
-                          <td></td>
-                          <td colSpan={5} style={{ padding: 0 }}>
-                            <div style={{ padding: '4px 0 12px' }}>
-                              <table className="data-table" style={{ background: 'var(--surface-muted)' }}>
+                        <tr className="linha-detalhe">
+                          <td className="oculto-celular"></td>
+                          <td colSpan={5} className="td-sem-padding">
+                            <div className="sub-tabela-wrap">
+                              <table className="data-table sub-tabela">
                                 <thead>
                                   <tr>
                                     <th>Colaborador</th>

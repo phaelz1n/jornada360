@@ -1,14 +1,22 @@
 import { useMemo, useState } from 'react';
-import { Search, ArrowUpDown, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useHEEngineData } from '../engine/useHEEngineData';
 import { resumoPorColaborador, type MotoristaAgregado } from '../services/overtimeService';
 import { minToStrSigned } from '../engine/heEngineCore';
 import { usePagination } from '../hooks/usePagination';
 import { Pagination } from '../components/ui/Pagination';
 import { AmbienteSemDados } from '../components/ui/Indicadores';
+import { CampoBusca } from '../components/ui/CampoBusca';
+import { ThOrdenavel } from '../components/ui/ThOrdenavel';
 import { initials } from '../utils/text';
 
 type SortKey = 'heTotalMin' | 'excedenteTotalMin' | 'diasAcimaPadrao';
+
+const COLUNAS_ORDEM: { key: SortKey; label: string }[] = [
+  { key: 'heTotalMin', label: 'HE1 total' },
+  { key: 'excedenteTotalMin', label: 'Excedente' },
+  { key: 'diasAcimaPadrao', label: 'Dias acima do padrão' },
+];
 
 export default function HorasExtras() {
   const { dias, refresh } = useHEEngineData();
@@ -50,7 +58,7 @@ export default function HorasExtras() {
           <p className="page-subtitle">Acumulado por colaborador, somando todos os dias processados</p>
         </div>
         <button className="btn" onClick={refresh}>
-          <RefreshCw size={14} />
+          <RefreshCw size={14} aria-hidden />
           Atualizar
         </button>
       </div>
@@ -81,56 +89,51 @@ export default function HorasExtras() {
 
           <div className="card card-pad">
             <div className="toolbar">
-              <div style={{ position: 'relative' }}>
-                <Search size={14} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--text-faint)' }} />
-                <input
-                  className="input"
-                  style={{ paddingLeft: 30, width: 240 }}
-                  placeholder="Buscar colaborador…"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                />
-              </div>
+              <CampoBusca valor={busca} aoMudar={setBusca} />
               <div className="spacer" />
-              <span className="text-faint" style={{ fontSize: 12.5 }}>
+              <span className="text-faint texto-sm" role="status">
                 {filtrados.length} colaborador(es)
               </span>
             </div>
 
             <div className="table-wrap">
-              <table className="data-table">
+              <div className="ordenar-celular">
+              <label htmlFor="he-ordem">Ordenar por</label>
+              <select id="he-ordem" className="select" value={sortKey} onChange={(e) => { setSortKey(e.target.value as SortKey); setSortDir('desc'); }}>
+                {COLUNAS_ORDEM.map((c) => (
+                  <option key={c.key} value={c.key}>{c.label}</option>
+                ))}
+              </select>
+            </div>
+            <table className="data-table data-table--cartoes">
                 <thead>
                   <tr>
                     <th>Colaborador</th>
                     <th>Setor</th>
-                    <th className="sortable" onClick={() => toggleSort('heTotalMin')}>
-                      HE1 total <ArrowUpDown size={11} style={{ verticalAlign: -1 }} />
-                    </th>
-                    <th className="sortable" onClick={() => toggleSort('excedenteTotalMin')}>
-                      Excedente <ArrowUpDown size={11} style={{ verticalAlign: -1 }} />
-                    </th>
-                    <th className="sortable" onClick={() => toggleSort('diasAcimaPadrao')}>
-                      Dias acima do padrão <ArrowUpDown size={11} style={{ verticalAlign: -1 }} />
-                    </th>
+                    {COLUNAS_ORDEM.map((c) => (
+                      <ThOrdenavel key={c.key} ativa={sortKey === c.key} direcao={sortDir} aoOrdenar={() => toggleSort(c.key)}>
+                        {c.label}
+                      </ThOrdenavel>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {pageItems.map((m: MotoristaAgregado) => (
                     <tr key={m.key}>
-                      <td>
+                      <td data-label="Colaborador">
                         <div className="name-cell">
                           <span className="avatar">{initials(m.motorista)}</span>
                           <span className="cell-strong">{m.motorista}</span>
                         </div>
                       </td>
-                      <td className="cell-muted">{m.setorMaisComum}</td>
-                      <td className="mono">{minToStrSigned(m.heTotalMin)}</td>
-                      <td className="mono">
+                      <td className="cell-muted" data-label="Setor">{m.setorMaisComum}</td>
+                      <td className="mono" data-label="HE1 total">{minToStrSigned(m.heTotalMin)}</td>
+                      <td className="mono" data-label="Excedente">
                         <span className={`badge ${m.excedenteTotalMin > 120 ? 'badge-red' : m.excedenteTotalMin > 0 ? 'badge-orange' : 'badge-green'}`}>
                           {minToStrSigned(m.excedenteTotalMin)}
                         </span>
                       </td>
-                      <td>{m.diasAcimaPadrao} de {m.diasAnalisados}</td>
+                      <td data-label="Dias acima do padrão">{m.diasAcimaPadrao} de {m.diasAnalisados}</td>
                     </tr>
                   ))}
                 </tbody>

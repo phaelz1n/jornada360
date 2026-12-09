@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { EsqueletoLista } from './components/ui/Esqueleto';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppStateProvider } from './state/AppState';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -41,7 +42,11 @@ const Configuracoes = lazy(() => import('./pages/settings/Configuracoes'));
  * dura milissegundos, e um spinner grande piscando a cada navegação incomodaria mais do que
  * informaria. */
 function CarregandoRota() {
-  return <div className="carregando-rota">Carregando…</div>;
+  return (
+    <div className="carregando-rota">
+      <EsqueletoLista linhas={5} texto="Carregando a tela…" />
+    </div>
+  );
 }
 
 /* Rotas públicas — não exigem sessão nem empresa ativa. Ficam fora do shell da aplicação (sem
