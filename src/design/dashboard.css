@@ -5,7 +5,10 @@
 .dash-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3) var(--s-6); padding: var(--s-4) var(--s-5); }
 .dash-toolbar h2 { font-size: var(--fs-xl); }
 .dash-toolbar p { margin: 2px 0 0; font-size: var(--fs-sm); color: var(--text-2); }
-.dash-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.dash-controls { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+/* Largura fixa: trocar "Por ciclo" por "Por dia" troca o texto do select e não pode mexer nos 3 controles. */
+.dash-controls .segmented button { min-width: 6.5rem; }
+.dash-controls select { width: 15rem; }
 .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface-3); }
 .segmented button { min-height: var(--touch); padding: 0 var(--s-4); border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
 .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
